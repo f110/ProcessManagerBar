@@ -237,6 +237,7 @@ struct TabButton: View {
     private var stateColor: Color {
         switch state {
         case .stopped: return .red
+        case .starting: return .blue
         case .running: return .green
         case .needsRestart: return .yellow
         case .error: return .orange
@@ -1365,6 +1366,7 @@ struct TabPaletteView: View {
     private func stateColor(_ state: ProcessState) -> Color {
         switch state {
         case .stopped: return .red
+        case .starting: return .blue
         case .running: return .green
         case .needsRestart: return .yellow
         case .error: return .orange

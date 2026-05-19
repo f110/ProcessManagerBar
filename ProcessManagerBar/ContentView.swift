@@ -209,7 +209,7 @@ struct ProcessRowView: View {
 
     private var isRunning: Bool {
         switch process.state {
-        case .running, .needsRestart: return true
+        case .running, .needsRestart, .starting: return true
         case .stopped, .error: return false
         }
     }
@@ -217,6 +217,7 @@ struct ProcessRowView: View {
     private var stateColor: Color {
         switch process.state {
         case .stopped: return .red
+        case .starting: return .blue
         case .running: return .green
         case .needsRestart: return .yellow
         case .error: return .orange
@@ -226,6 +227,7 @@ struct ProcessRowView: View {
     private var stateTooltip: String {
         switch process.state {
         case .stopped: return "停止"
+        case .starting: return "起動中（プローブ待ち）"
         case .running: return "実行中"
         case .needsRestart: return "要再起動"
         case .error(let msg): return msg

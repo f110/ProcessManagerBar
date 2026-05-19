@@ -1,16 +1,18 @@
 import Foundation
 import Combine
 import CoreServices
+import Network
 
 enum ProcessState: Equatable {
     case stopped
+    case starting
     case running
     case needsRestart
     case error(String)
 
     static func == (lhs: ProcessState, rhs: ProcessState) -> Bool {
         switch (lhs, rhs) {
-        case (.stopped, .stopped), (.running, .running), (.needsRestart, .needsRestart):
+        case (.stopped, .stopped), (.starting, .starting), (.running, .running), (.needsRestart, .needsRestart):
             return true
         case (.error(let a), .error(let b)):
             return a == b
@@ -42,7 +44,7 @@ class ManagedProcess: ObservableObject, Identifiable {
     func stop() {}
     func restart() {}
     func markNeedsRestart() {
-        if state == .running {
+        if state == .running || state == .starting {
             state = .needsRestart
         }
     }
@@ -87,9 +89,10 @@ final class LocalManagedProcess: ManagedProcess {
     private var stderrPipe: Pipe?
     private var eventStream: FSEventStreamRef?
     private var isRestarting = false
+    private var probeTask: Task<Void, Never>?
 
     override func start() {
-        guard state != .running else { return }
+        guard state != .running && state != .starting else { return }
 
         guard !config.command.isEmpty else {
             state = .error("コマンドが指定されていません")
@@ -162,6 +165,7 @@ final class LocalManagedProcess: ManagedProcess {
         proc.terminationHandler = { [weak self] terminatedProcess in
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                self.stopProbe()
                 self.stdoutPipe?.fileHandleForReading.readabilityHandler = nil
                 self.stderrPipe?.fileHandleForReading.readabilityHandler = nil
                 self.stdoutPipe = nil
@@ -198,7 +202,13 @@ final class LocalManagedProcess: ManagedProcess {
             let myPgid = getpgrp()
             setpgid(childPid, myPgid)
             self.process = proc
-            state = .running
+            let ports = (config.probePorts ?? []).filter { $0 > 0 }
+            if !ports.isEmpty {
+                state = .starting
+                startProbe(ports: ports)
+            } else {
+                state = .running
+            }
             AppLogger.shared.log("[\(config.name)] process started (pid=\(childPid))")
             if config.watch ?? false {
                 startFileWatching()
@@ -238,6 +248,92 @@ final class LocalManagedProcess: ManagedProcess {
             if proc.isRunning {
                 kill(pid, SIGKILL)
                 proc.waitUntilExit()
+            }
+        }
+    }
+
+    // MARK: - Probe
+
+    private func startProbe(ports: [Int]) {
+        stopProbe()
+        let portsU16 = ports.map { UInt16(clamping: $0) }
+        let portsDesc = ports.map(String.init).joined(separator: ",")
+        let processName = config.name
+        probeTask = Task { [weak self] in
+            while !Task.isCancelled {
+                var allOk = true
+                var failedPort: UInt16 = 0
+                for port in portsU16 {
+                    let ok = await LocalManagedProcess.probeTCP(host: "127.0.0.1", port: port, timeout: 2.0)
+                    if !ok {
+                        allOk = false
+                        failedPort = port
+                        break
+                    }
+                }
+                if Task.isCancelled { return }
+                let okSnapshot = allOk
+                let failedSnapshot = failedPort
+                await MainActor.run { [weak self] in
+                    guard let self = self else { return }
+                    switch self.state {
+                    case .starting:
+                        if okSnapshot {
+                            AppLogger.shared.log("[\(processName)] probe ok (127.0.0.1:\(portsDesc))")
+                            self.state = .running
+                        }
+                    case .running:
+                        if !okSnapshot {
+                            AppLogger.shared.log("[\(processName)] probe failed (127.0.0.1:\(failedSnapshot))")
+                            self.state = .starting
+                        }
+                    default:
+                        break
+                    }
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func stopProbe() {
+        probeTask?.cancel()
+        probeTask = nil
+    }
+
+    private static func probeTCP(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let conn = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+            let lock = NSLock()
+            var resumed = false
+
+            let finish: @Sendable (Bool) -> Void = { result in
+                lock.lock()
+                let wasResumed = resumed
+                resumed = true
+                lock.unlock()
+                if !wasResumed {
+                    conn.cancel()
+                    continuation.resume(returning: result)
+                }
+            }
+
+            conn.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    finish(true)
+                case .failed, .cancelled:
+                    finish(false)
+                default:
+                    break
+                }
+            }
+
+            conn.start(queue: .global())
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                finish(false)
             }
         }
     }

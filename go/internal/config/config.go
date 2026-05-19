@@ -10,11 +10,12 @@ import (
 const DefaultMaxLogLines = 1000
 
 type ProcessConfig struct {
-	Name    string   `yaml:"name"`
-	Command []string `yaml:"command"`
-	Dir     string   `yaml:"dir"`
-	LogFile string   `yaml:"log_file,omitempty"`
-	Watch   bool     `yaml:"watch,omitempty"`
+	Name       string   `yaml:"name"`
+	Command    []string `yaml:"command"`
+	Dir        string   `yaml:"dir"`
+	LogFile    string   `yaml:"log_file,omitempty"`
+	Watch      bool     `yaml:"watch,omitempty"`
+	ProbePorts []int    `yaml:"probe_ports,omitempty"`
 }
 
 type Link struct {

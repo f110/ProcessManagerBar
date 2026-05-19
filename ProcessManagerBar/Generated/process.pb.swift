@@ -31,6 +31,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
   case stop // = 1
   case running // = 2
   case needsRestart // = 3
+  case starting // = 4
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -43,6 +44,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 1: self = .stop
     case 2: self = .running
     case 3: self = .needsRestart
+    case 4: self = .starting
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -53,6 +55,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .stop: return 1
     case .running: return 2
     case .needsRestart: return 3
+    case .starting: return 4
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -63,6 +66,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     .stop,
     .running,
     .needsRestart,
+    .starting,
   ]
 
 }
@@ -503,7 +507,7 @@ public struct Process_ResponseLinks: Sendable {
 fileprivate let _protobuf_package = "process"
 
 extension Process_ProcessState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROCESS_STATE_UNKNOWN\0\u{1}PROCESS_STATE_STOP\0\u{1}PROCESS_STATE_RUNNING\0\u{1}PROCESS_STATE_NEEDS_RESTART\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROCESS_STATE_UNKNOWN\0\u{1}PROCESS_STATE_STOP\0\u{1}PROCESS_STATE_RUNNING\0\u{1}PROCESS_STATE_NEEDS_RESTART\0\u{1}PROCESS_STATE_STARTING\0")
 }
 
 extension Process_Process: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

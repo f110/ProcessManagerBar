@@ -116,13 +116,17 @@ func (m *Manager) WatchStatus(_ *proto.RequestWatchStatus, stream grpc.ServerStr
 }
 
 func (m *Manager) statusFor(p *managedProcess) *proto.ProcessStatus {
-	running, needsRestart, startedAt := p.State()
+	state, startedAt := p.State()
 	st := proto.ProcessState_PROCESS_STATE_STOP
-	if running {
+	switch state {
+	case stateRunning:
 		st = proto.ProcessState_PROCESS_STATE_RUNNING
-		if needsRestart {
-			st = proto.ProcessState_PROCESS_STATE_NEEDS_RESTART
-		}
+	case stateStarting:
+		st = proto.ProcessState_PROCESS_STATE_STARTING
+	case stateNeedsRestart:
+		st = proto.ProcessState_PROCESS_STATE_NEEDS_RESTART
+	case stateStopping, stateRestarting:
+		st = proto.ProcessState_PROCESS_STATE_RUNNING
 	}
 	ps := proto.ProcessStatus_builder{
 		Name:    new(p.Name()),

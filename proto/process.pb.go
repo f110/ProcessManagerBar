@@ -29,6 +29,7 @@ const (
 	ProcessState_PROCESS_STATE_STOP          ProcessState = 1
 	ProcessState_PROCESS_STATE_RUNNING       ProcessState = 2
 	ProcessState_PROCESS_STATE_NEEDS_RESTART ProcessState = 3
+	ProcessState_PROCESS_STATE_STARTING      ProcessState = 4
 )
 
 // Enum value maps for ProcessState.
@@ -38,12 +39,14 @@ var (
 		1: "PROCESS_STATE_STOP",
 		2: "PROCESS_STATE_RUNNING",
 		3: "PROCESS_STATE_NEEDS_RESTART",
+		4: "PROCESS_STATE_STARTING",
 	}
 	ProcessState_value = map[string]int32{
 		"PROCESS_STATE_UNKNOWN":       0,
 		"PROCESS_STATE_STOP":          1,
 		"PROCESS_STATE_RUNNING":       2,
 		"PROCESS_STATE_NEEDS_RESTART": 3,
+		"PROCESS_STATE_STARTING":      4,
 	}
 )
 
@@ -1793,12 +1796,13 @@ const file_proto_process_proto_rawDesc = "" +
 	"\x03url\x18\x02 \x01(\tR\x03url\"\x0e\n" +
 	"\fRequestLinks\"4\n" +
 	"\rResponseLinks\x12#\n" +
-	"\x05links\x18\x01 \x03(\v2\r.process.LinkR\x05links*}\n" +
+	"\x05links\x18\x01 \x03(\v2\r.process.LinkR\x05links*\x99\x01\n" +
 	"\fProcessState\x12\x19\n" +
 	"\x15PROCESS_STATE_UNKNOWN\x10\x00\x12\x16\n" +
 	"\x12PROCESS_STATE_STOP\x10\x01\x12\x19\n" +
 	"\x15PROCESS_STATE_RUNNING\x10\x02\x12\x1f\n" +
-	"\x1bPROCESS_STATE_NEEDS_RESTART\x10\x032\xb0\x04\n" +
+	"\x1bPROCESS_STATE_NEEDS_RESTART\x10\x03\x12\x1a\n" +
+	"\x16PROCESS_STATE_STARTING\x10\x042\xb0\x04\n" +
 	"\x0eProcessManager\x129\n" +
 	"\x06Status\x12\x16.process.RequestStatus\x1a\x17.process.ResponseStatus\x12J\n" +
 	"\vWatchStatus\x12\x1b.process.RequestWatchStatus\x1a\x1c.process.ResponseWatchStatus0\x01\x126\n" +

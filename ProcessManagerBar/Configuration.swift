@@ -7,12 +7,14 @@ struct ProcessConfig: Codable, Identifiable, Equatable {
     var dir: String
     var logFile: String?
     var watch: Bool?
+    var probePorts: [Int]?
 
     var id: String { name }
 
     enum CodingKeys: String, CodingKey {
         case name, command, dir, watch
         case logFile = "log_file"
+        case probePorts = "probe_ports"
     }
 }
 
@@ -24,6 +26,7 @@ extension ProcessConfig {
         dir = try c.decodeIfPresent(String.self, forKey: .dir) ?? ""
         logFile = try c.decodeIfPresent(String.self, forKey: .logFile)
         watch = try c.decodeIfPresent(Bool.self, forKey: .watch)
+        probePorts = try c.decodeIfPresent([Int].self, forKey: .probePorts)
     }
 }
 

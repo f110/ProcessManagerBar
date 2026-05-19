@@ -36,6 +36,7 @@ processes:
 | `dir` | string | Yes | Working directory |
 | `log_file` | string | No | Log file path |
 | `watch` | bool | No | Auto-restart on file changes in `dir` (default: `false`) |
+| `probe_ports` | int[] | No | TCP ports on `127.0.0.1` to probe periodically for liveness. While set, the process enters the `starting` state on launch and transitions to `running` once **all** listed ports accept a connection. If any port stops responding, the state flips back to `starting`. |
 
 ### Notes
 

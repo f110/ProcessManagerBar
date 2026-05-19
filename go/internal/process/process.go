@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,6 +20,11 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"go.f110.dev/ProcessManagerBar/go/internal/config"
+)
+
+const (
+	probeInterval = 2 * time.Second
+	probeTimeout  = 2 * time.Second
 )
 
 var ignoredDirNames = map[string]struct{}{
@@ -40,6 +47,7 @@ const (
 	stateStopping
 	stateRestarting
 	stateNeedsRestart
+	stateStarting
 )
 
 type managedProcess struct {
@@ -47,13 +55,14 @@ type managedProcess struct {
 	maxLogLines int
 	notify      func()
 
-	mu         sync.Mutex
-	cmd        *exec.Cmd
-	startedAt  time.Time
-	logFile    *os.File
-	logSink    *logSink
-	watcher    *fsnotify.Watcher
-	cancelWait context.CancelFunc
+	mu          sync.Mutex
+	cmd         *exec.Cmd
+	startedAt   time.Time
+	logFile     *os.File
+	logSink     *logSink
+	watcher     *fsnotify.Watcher
+	cancelWait  context.CancelFunc
+	cancelProbe context.CancelFunc
 
 	state processState // guarded by mu
 }
@@ -78,10 +87,10 @@ func (p *managedProcess) Command() []string {
 	return p.cfg.Command
 }
 
-func (p *managedProcess) State() (running bool, needsRestart bool, startedAt time.Time) {
+func (p *managedProcess) State() (state processState, startedAt time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.state != stateStopped, p.state == stateNeedsRestart, p.startedAt
+	return p.state, p.startedAt
 }
 
 func (p *managedProcess) LogSnapshot() []byte {
@@ -151,7 +160,12 @@ func (p *managedProcess) Start() error {
 	}
 
 	p.cmd = cmd
-	p.state = stateRunning
+	probePorts := validProbePorts(p.cfg.ProbePorts)
+	if len(probePorts) > 0 {
+		p.state = stateStarting
+	} else {
+		p.state = stateRunning
+	}
 	p.startedAt = time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancelWait = cancel
@@ -164,11 +178,85 @@ func (p *managedProcess) Start() error {
 		}
 	}
 
+	if len(probePorts) > 0 {
+		probeCtx, cancelProbe := context.WithCancel(context.Background())
+		p.cancelProbe = cancelProbe
+		go p.probeLoop(probeCtx, probePorts)
+	}
+
 	p.mu.Unlock()
 	p.notify()
 
 	go p.waitProcess(ctx, cmd)
 	return nil
+}
+
+func (p *managedProcess) probeLoop(ctx context.Context, ports []int) {
+	addrs := make([]string, len(ports))
+	for i, port := range ports {
+		addrs[i] = net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	}
+	t := time.NewTicker(probeInterval)
+	defer t.Stop()
+	for {
+		ok, failed := probeAll(ctx, addrs)
+		changed := false
+		p.mu.Lock()
+		switch p.state {
+		case stateStarting:
+			if ok {
+				p.state = stateRunning
+				changed = true
+				log.Printf("[%s] probe ok (%s)", p.cfg.Name, strings.Join(addrs, ","))
+			}
+		case stateRunning:
+			if !ok {
+				p.state = stateStarting
+				changed = true
+				log.Printf("[%s] probe failed (%s)", p.cfg.Name, failed)
+			}
+		}
+		p.mu.Unlock()
+		if changed {
+			p.notify()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func probeAll(ctx context.Context, addrs []string) (bool, string) {
+	for _, addr := range addrs {
+		if !dialProbe(ctx, addr) {
+			return false, addr
+		}
+	}
+	return true, ""
+}
+
+func dialProbe(ctx context.Context, addr string) bool {
+	dialer := net.Dialer{Timeout: probeTimeout}
+	dialCtx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	conn, err := dialer.DialContext(dialCtx, "tcp", addr)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+func validProbePorts(ports []int) []int {
+	out := make([]int, 0, len(ports))
+	for _, p := range ports {
+		if p > 0 {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
@@ -182,6 +270,10 @@ func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
 	p.cmd = nil
 	p.startedAt = time.Time{}
 	p.stopWatchingLocked()
+	if p.cancelProbe != nil {
+		p.cancelProbe()
+		p.cancelProbe = nil
+	}
 	if p.logFile != nil {
 		p.logFile.Close()
 		p.logFile = nil
@@ -275,7 +367,7 @@ func (p *managedProcess) terminate(cmd *exec.Cmd) error {
 func (p *managedProcess) markNeedsRestart() {
 	p.mu.Lock()
 	changed := false
-	if p.state == stateRunning {
+	if p.state == stateRunning || p.state == stateStarting {
 		p.state = stateNeedsRestart
 		changed = true
 	}

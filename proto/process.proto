@@ -25,6 +25,7 @@ enum ProcessState {
   PROCESS_STATE_STOP = 1;
   PROCESS_STATE_RUNNING = 2;
   PROCESS_STATE_NEEDS_RESTART = 3;
+  PROCESS_STATE_STARTING = 4;
 }
 
 message Process {

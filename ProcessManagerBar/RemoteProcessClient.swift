@@ -73,6 +73,7 @@ final class RemoteProcessClient {
             case .running: state = .running
             case .stop: state = .stopped
             case .needsRestart: state = .needsRestart
+            case .starting: state = .starting
             default: state = .stopped
             }
             return RemoteProcessStatus(name: item.name, state: state, command: item.command)
