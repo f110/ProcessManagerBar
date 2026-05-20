@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="-apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b4252"/>
+    </marker>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #2e3440; }
+      .subtitle { font-size: 12px; fill: #4c566a; }
+      .box-title { font-size: 15px; font-weight: 700; fill: #2e3440; }
+      .box-sub { font-size: 11px; fill: #4c566a; }
+      .edge { font-size: 11px; fill: #3b4252; }
+      .pill { font-size: 10px; font-weight: 600; fill: #ffffff; }
+      .group-label { font-size: 12px; font-weight: 700; fill: #4c566a; letter-spacing: 1px; }
+    </style>
+  </defs>
+
+  <rect width="900" height="560" fill="#f7f8fb"/>
+
+  <text x="450" y="36" text-anchor="middle" class="title">ProcessManagerBar — Architecture</text>
+  <text x="450" y="56" text-anchor="middle" class="subtitle">macOS menu bar app + Go daemon for managing local development processes</text>
+
+  <!-- ============ CLIENTS GROUP ============ -->
+  <rect x="40" y="90" width="820" height="200" rx="10" fill="#eaeef5" stroke="#c8d0e0" stroke-dasharray="4 3"/>
+  <text x="60" y="112" class="group-label">CLIENTS</text>
+
+  <!-- Menu Bar App -->
+  <rect x="70" y="130" width="260" height="140" rx="8" fill="#ffffff" stroke="#5e81ac" stroke-width="2"/>
+  <rect x="70" y="130" width="260" height="24" rx="8" fill="#5e81ac"/>
+  <text x="200" y="147" text-anchor="middle" class="pill">SWIFT / SWIFTUI</text>
+  <text x="200" y="176" text-anchor="middle" class="box-title">ProcessManagerBar.app</text>
+  <text x="200" y="195" text-anchor="middle" class="box-sub">Menu bar UI (MenuBarExtra)</text>
+  <text x="200" y="211" text-anchor="middle" class="box-sub">Status icon, log window, links</text>
+  <text x="200" y="227" text-anchor="middle" class="box-sub">ProcessSupervisor: local or remote mode</text>
+  <text x="200" y="243" text-anchor="middle" class="box-sub">RemoteProcessClient (gRPC over HTTP/2)</text>
+  <text x="200" y="261" text-anchor="middle" class="box-sub" font-style="italic">local mode: spawns processes directly</text>
+
+  <!-- pmctl CLI -->
+  <rect x="360" y="130" width="220" height="140" rx="8" fill="#ffffff" stroke="#5e81ac" stroke-width="2"/>
+  <rect x="360" y="130" width="220" height="24" rx="8" fill="#5e81ac"/>
+  <text x="470" y="147" text-anchor="middle" class="pill">GO CLI</text>
+  <text x="470" y="176" text-anchor="middle" class="box-title">pmctl</text>
+  <text x="470" y="195" text-anchor="middle" class="box-sub">status / start / stop / restart</text>
+  <text x="470" y="211" text-anchor="middle" class="box-sub">logs / logs -f / reload</text>
+  <text x="470" y="227" text-anchor="middle" class="box-sub">launchd integration</text>
+  <text x="470" y="243" text-anchor="middle" class="box-sub">--server tcp:// or unix://</text>
+
+  <!-- Config (clients side) -->
+  <rect x="610" y="130" width="220" height="140" rx="8" fill="#fff8e6" stroke="#d4a017" stroke-width="2"/>
+  <rect x="610" y="130" width="220" height="24" rx="8" fill="#d4a017"/>
+  <text x="720" y="147" text-anchor="middle" class="pill">YAML</text>
+  <text x="720" y="176" text-anchor="middle" class="box-title">process.yaml</text>
+  <text x="720" y="195" text-anchor="middle" class="box-sub">processes, links, server</text>
+  <text x="720" y="211" text-anchor="middle" class="box-sub">command, dir, log_file</text>
+  <text x="720" y="227" text-anchor="middle" class="box-sub">watch, probe_ports</text>
+  <text x="720" y="243" text-anchor="middle" class="box-sub">max_log_lines</text>
+
+  <!-- ============ TRANSPORT (proto) ============ -->
+  <rect x="280" y="315" width="340" height="58" rx="10" fill="#ecf3ec" stroke="#7aa97a" stroke-width="2"/>
+  <text x="450" y="338" text-anchor="middle" class="box-title">gRPC API · proto/process.proto</text>
+  <text x="450" y="358" text-anchor="middle" class="box-sub">Status · WatchStatus · Start · Stop · Restart · Logs · WatchLogs · Reload · Links</text>
+
+  <!-- ============ DAEMON GROUP ============ -->
+  <rect x="40" y="400" width="820" height="140" rx="10" fill="#f3eaf0" stroke="#c8a0c0" stroke-dasharray="4 3"/>
+  <text x="60" y="422" class="group-label">DAEMON  (optional — server mode)</text>
+
+  <!-- process-manager daemon -->
+  <rect x="70" y="440" width="380" height="90" rx="8" fill="#ffffff" stroke="#a3618b" stroke-width="2"/>
+  <rect x="70" y="440" width="380" height="24" rx="8" fill="#a3618b"/>
+  <text x="260" y="457" text-anchor="middle" class="pill">GO DAEMON</text>
+  <text x="260" y="486" text-anchor="middle" class="box-title">process-manager</text>
+  <text x="260" y="505" text-anchor="middle" class="box-sub">gRPC server on tcp://host:port or unix:///path</text>
+  <text x="260" y="521" text-anchor="middle" class="box-sub">manages process lifecycle, logs, and reload</text>
+
+  <!-- Child processes -->
+  <rect x="610" y="440" width="220" height="90" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="2"/>
+  <rect x="610" y="440" width="220" height="24" rx="8" fill="#6b7280"/>
+  <text x="720" y="457" text-anchor="middle" class="pill">OS PROCESSES</text>
+  <text x="720" y="486" text-anchor="middle" class="box-title">Child processes</text>
+  <text x="720" y="505" text-anchor="middle" class="box-sub">api-server, worker, ...</text>
+  <text x="720" y="521" text-anchor="middle" class="box-sub">spawned and supervised by daemon</text>
+
+  <!-- ============ EDGES ============ -->
+  <!-- App → gRPC (server mode) -->
+  <path d="M 200 270 L 200 296 L 360 296 L 360 315" fill="none" stroke="#3b4252" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="215" y="290" class="edge">server mode</text>
+
+  <!-- pmctl → gRPC -->
+  <path d="M 470 270 L 470 315" fill="none" stroke="#3b4252" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="478" y="290" class="edge">gRPC</text>
+
+  <!-- YAML → daemon -->
+  <path d="M 720 270 C 720 340, 600 380, 450 440" fill="none" stroke="#3b4252" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="660" y="350" class="edge">--conf</text>
+
+  <!-- YAML → app (local mode reads it too) - routed above the boxes to avoid overlapping pmctl -->
+  <path d="M 720 130 C 720 80, 200 80, 200 130" fill="none" stroke="#3b4252" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <text x="460" y="78" text-anchor="middle" class="edge">reads config</text>
+
+  <!-- gRPC → daemon -->
+  <path d="M 380 373 L 380 440" fill="none" stroke="#3b4252" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- daemon → child processes -->
+  <path d="M 450 485 L 610 485" fill="none" stroke="#3b4252" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="530" y="478" text-anchor="middle" class="edge">manages</text>
+</svg>

@@ -2,6 +2,10 @@
 
 macOS menu bar application for managing local development processes.
 
+## Architecture
+
+![Architecture](docs/architecture.svg)
+
 ## Configuration
 
 Create a YAML configuration file (e.g., `process.yaml`) to define managed processes.
