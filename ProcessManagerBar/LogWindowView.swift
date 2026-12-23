@@ -27,10 +27,10 @@ struct LogWindowView: View {
 
     private var paletteTabs: [PaletteTab] {
         var tabs: [PaletteTab] = [
-            PaletteTab(id: appTabId, title: "App", isAppTab: true, state: nil)
+            PaletteTab(id: appTabId, title: "App", isAppTab: true, isOneshot: false, state: nil)
         ]
-        for proc in supervisor.processes {
-            tabs.append(PaletteTab(id: proc.id, title: proc.config.name, isAppTab: false, state: proc.state))
+        for proc in supervisor.services + supervisor.oneshots {
+            tabs.append(PaletteTab(id: proc.id, title: proc.config.name, isAppTab: false, isOneshot: proc.config.isOneshot, state: proc.state))
         }
         return tabs
     }
@@ -128,10 +128,11 @@ struct LogWindowView: View {
                         }
                         .buttonStyle(.plain)
 
-                        ForEach(supervisor.processes) { proc in
+                        ForEach(supervisor.services + supervisor.oneshots) { proc in
                             TabButton(
                                 title: proc.config.name,
                                 state: proc.state,
+                                isOneshot: proc.config.isOneshot,
                                 isSelected: state.selectedTab == proc.id
                             ) {
                                 state.selectedTab = proc.id
@@ -211,15 +212,14 @@ struct LogWindowView: View {
 struct TabButton: View {
     let title: String
     let state: ProcessState
+    let isOneshot: Bool
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Circle()
-                    .fill(state.color)
-                    .frame(width: 7, height: 7)
+                ProcessStateIcon(state: state, isOneshot: isOneshot, size: 7)
                 Text(title)
                     .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
             }
@@ -1196,6 +1196,7 @@ struct PaletteTab: Identifiable {
     let id: String
     let title: String
     let isAppTab: Bool
+    let isOneshot: Bool
     let state: ProcessState?
 }
 
@@ -1287,9 +1288,7 @@ struct TabPaletteView: View {
                         .font(.system(size: 11))
                         .frame(width: 12)
                 } else if let state = tab.state {
-                    Circle()
-                        .fill(state.color)
-                        .frame(width: 7, height: 7)
+                    ProcessStateIcon(state: state, isOneshot: tab.isOneshot, size: 7)
                         .frame(width: 12)
                 } else {
                     Spacer().frame(width: 12)

@@ -40,10 +40,15 @@ struct ContentView: View {
                     .padding(.vertical, 24)
             } else {
                 VStack(spacing: 2) {
-                    ForEach(supervisor.processes) { proc in
-                        ProcessRowView(process: proc) {
-                            LogWindowController.shared.show(supervisor: supervisor, tab: proc.id)
+                    if !supervisor.services.isEmpty {
+                        if !supervisor.oneshots.isEmpty {
+                            SectionHeaderView(title: "常時起動")
                         }
+                        processRows(supervisor.services)
+                    }
+                    if !supervisor.oneshots.isEmpty {
+                        SectionHeaderView(title: "ワンショット")
+                        processRows(supervisor.oneshots)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -129,6 +134,14 @@ struct ContentView: View {
         .frame(width: 340)
     }
 
+    private func processRows(_ processes: [ManagedProcess]) -> some View {
+        ForEach(processes) { proc in
+            ProcessRowView(process: proc) {
+                LogWindowController.shared.show(supervisor: supervisor, tab: proc.id)
+            }
+        }
+    }
+
     private func openFileDialog() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType.yaml, UTType(filenameExtension: "yml") ?? .yaml]
@@ -141,6 +154,20 @@ struct ContentView: View {
     }
 }
 
+struct SectionHeaderView: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+    }
+}
+
 struct ProcessRowView: View {
     @ObservedObject var process: ManagedProcess
     let onOpenLog: () -> Void
@@ -148,24 +175,30 @@ struct ProcessRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(process.state.color)
-                .frame(width: 8, height: 8)
+            ProcessStateIcon(state: process.state, isOneshot: isOneshot, size: 8)
                 .help(stateTooltip)
-            Text(process.config.name)
-                .font(.system(size: 13))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(process.config.name)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                if isOneshot {
+                    lastRunLabel
+                        .font(.system(size: 11))
+                }
+            }
             Spacer()
             if isRunning {
-                Button {
-                    process.restart()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.secondary)
+                if !isOneshot {
+                    Button {
+                        process.restart()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("再起動")
                 }
-                .buttonStyle(.borderless)
-                .help("再起動")
                 Button {
                     process.stop()
                 } label: {
@@ -184,7 +217,7 @@ struct ProcessRowView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.borderless)
-                .help("開始")
+                .help(startTitle)
             }
         }
         .padding(.horizontal, 10)
@@ -201,10 +234,35 @@ struct ProcessRowView: View {
             onOpenLog()
         }
         .contextMenu {
-            Button("再起動") { process.restart() }
+            if !isOneshot {
+                Button("再起動") { process.restart() }
+            }
             Button("停止") { process.stop() }
-            Button("開始") { process.start() }
+            Button(startTitle) { process.start() }
         }
+    }
+
+    private var isOneshot: Bool { process.config.isOneshot }
+
+    private var startTitle: String { isOneshot ? "実行" : "開始" }
+
+    private var lastRunLabel: Text {
+        let lastRun = lastRunText.foregroundColor(.secondary)
+        switch process.state {
+        case .failed, .error:
+            return Text("失敗").foregroundColor(.red) + Text("・").foregroundColor(.secondary) + lastRun
+        case .running, .needsRestart, .starting:
+            return Text("実行中・").foregroundColor(.secondary) + lastRun
+        case .stopped:
+            return lastRun
+        }
+    }
+
+    private var lastRunText: Text {
+        guard let lastRunAt = process.lastRunAt else { return Text("未実行") }
+        let format = Date.FormatStyle(locale: Locale(identifier: "ja_JP"))
+            .year().month(.twoDigits).day(.twoDigits).hour().minute()
+        return Text("最終実行 \(lastRunAt.formatted(format))")
     }
 
     private var isRunning: Bool {
@@ -216,12 +274,32 @@ struct ProcessRowView: View {
 
     private var stateTooltip: String {
         switch process.state {
-        case .stopped: return "停止"
+        case .stopped: return isOneshot ? "待機中" : "停止"
         case .starting: return "起動中（プローブ待ち）"
         case .running: return "実行中"
         case .needsRestart: return "要再起動"
         case .failed: return "失敗"
         case .error(let msg): return msg
+        }
+    }
+}
+
+/// Services are shown as a dot and oneshot processes as a bolt.
+struct ProcessStateIcon: View {
+    let state: ProcessState
+    let isOneshot: Bool
+    let size: CGFloat
+
+    var body: some View {
+        if isOneshot {
+            Image(systemName: "bolt.fill")
+                .font(.system(size: size + 2))
+                .foregroundColor(state == .stopped ? .secondary : state.color)
+                .frame(width: size, height: size)
+        } else {
+            Circle()
+                .fill(state.color)
+                .frame(width: size, height: size)
         }
     }
 }
