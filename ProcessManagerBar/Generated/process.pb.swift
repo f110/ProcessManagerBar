@@ -32,6 +32,9 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
   case running // = 2
   case needsRestart // = 3
   case starting // = 4
+
+  /// A oneshot process exited with an error and is not going to be restarted.
+  case failed // = 5
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -45,6 +48,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 2: self = .running
     case 3: self = .needsRestart
     case 4: self = .starting
+    case 5: self = .failed
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -56,6 +60,7 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .running: return 2
     case .needsRestart: return 3
     case .starting: return 4
+    case .failed: return 5
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -67,6 +72,45 @@ public enum Process_ProcessState: SwiftProtobuf.Enum, Swift.CaseIterable {
     .running,
     .needsRestart,
     .starting,
+    .failed,
+  ]
+
+}
+
+public enum Process_ProcessType: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unknown // = 0
+  case service // = 1
+  case oneshot // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unknown
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unknown
+    case 1: self = .service
+    case 2: self = .oneshot
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unknown: return 0
+    case .service: return 1
+    case .oneshot: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Process_ProcessType] = [
+    .unknown,
+    .service,
+    .oneshot,
   ]
 
 }
@@ -158,6 +202,25 @@ public struct Process_ProcessStatus: Sendable {
 
   public var command: [String] = []
 
+  public var type: Process_ProcessType {
+    get {_type ?? .unknown}
+    set {_type = newValue}
+  }
+  /// Returns true if `type` has been explicitly set.
+  public var hasType: Bool {self._type != nil}
+  /// Clears the value of `type`. Subsequent reads from it will return its default value.
+  public mutating func clearType() {self._type = nil}
+
+  /// When the oneshot process was last started. Unset if it has never run.
+  public var lastRunAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_lastRunAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastRunAt = newValue}
+  }
+  /// Returns true if `lastRunAt` has been explicitly set.
+  public var hasLastRunAt: Bool {self._lastRunAt != nil}
+  /// Clears the value of `lastRunAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastRunAt() {self._lastRunAt = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -165,6 +228,8 @@ public struct Process_ProcessStatus: Sendable {
   fileprivate var _name: String? = nil
   fileprivate var _startedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _state: Process_ProcessState? = nil
+  fileprivate var _type: Process_ProcessType? = nil
+  fileprivate var _lastRunAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public struct Process_RequestStatus: Sendable {
@@ -507,7 +572,11 @@ public struct Process_ResponseLinks: Sendable {
 fileprivate let _protobuf_package = "process"
 
 extension Process_ProcessState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROCESS_STATE_UNKNOWN\0\u{1}PROCESS_STATE_STOP\0\u{1}PROCESS_STATE_RUNNING\0\u{1}PROCESS_STATE_NEEDS_RESTART\0\u{1}PROCESS_STATE_STARTING\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROCESS_STATE_UNKNOWN\0\u{1}PROCESS_STATE_STOP\0\u{1}PROCESS_STATE_RUNNING\0\u{1}PROCESS_STATE_NEEDS_RESTART\0\u{1}PROCESS_STATE_STARTING\0\u{1}PROCESS_STATE_FAILED\0")
+}
+
+extension Process_ProcessType: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROCESS_TYPE_UNKNOWN\0\u{1}PROCESS_TYPE_SERVICE\0\u{1}PROCESS_TYPE_ONESHOT\0")
 }
 
 extension Process_Process: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -566,7 +635,7 @@ extension Process_Process: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
 
 extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProcessStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}started_at\0\u{1}state\0\u{1}command\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}started_at\0\u{1}state\0\u{1}command\0\u{1}type\0\u{3}last_run_at\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -578,6 +647,8 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 2: try { try decoder.decodeSingularMessageField(value: &self._startedAt) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self._state) }()
       case 4: try { try decoder.decodeRepeatedStringField(value: &self.command) }()
+      case 5: try { try decoder.decodeSingularEnumField(value: &self._type) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._lastRunAt) }()
       default: break
       }
     }
@@ -600,6 +671,12 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if !self.command.isEmpty {
       try visitor.visitRepeatedStringField(value: self.command, fieldNumber: 4)
     }
+    try { if let v = self._type {
+      try visitor.visitSingularEnumField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._lastRunAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -608,6 +685,8 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs._startedAt != rhs._startedAt {return false}
     if lhs._state != rhs._state {return false}
     if lhs.command != rhs.command {return false}
+    if lhs._type != rhs._type {return false}
+    if lhs._lastRunAt != rhs._lastRunAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -26,6 +26,14 @@ enum ProcessState {
   PROCESS_STATE_RUNNING = 2;
   PROCESS_STATE_NEEDS_RESTART = 3;
   PROCESS_STATE_STARTING = 4;
+  // A oneshot process exited with an error and is not going to be restarted.
+  PROCESS_STATE_FAILED = 5;
+}
+
+enum ProcessType {
+  PROCESS_TYPE_UNKNOWN = 0;
+  PROCESS_TYPE_SERVICE = 1;
+  PROCESS_TYPE_ONESHOT = 2;
 }
 
 message Process {
@@ -41,6 +49,9 @@ message ProcessStatus {
   google.protobuf.Timestamp started_at = 2;
   ProcessState state = 3;
   repeated string command = 4;
+  ProcessType type = 5;
+  // When the oneshot process was last started. Unset if it has never run.
+  google.protobuf.Timestamp last_run_at = 6;
 }
 
 message RequestStatus {
