@@ -132,13 +132,17 @@ func runStatus(ctx context.Context, server, name string, out io.Writer) error {
 	}
 
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tSTATE\tSTARTED")
+	fmt.Fprintln(tw, "NAME\tTYPE\tSTATE\tSTARTED\tLAST RUN")
 	for _, ps := range resp.GetProcesses() {
 		started := "-"
 		if ts := ps.GetStartedAt(); ts != nil {
 			started = ts.AsTime().Local().Format(time.RFC3339)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", ps.GetName(), formatState(ps.GetState()), started)
+		lastRun := "-"
+		if ts := ps.GetLastRunAt(); ts != nil {
+			lastRun = ts.AsTime().Local().Format(time.RFC3339)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", ps.GetName(), formatType(ps.GetType()), formatState(ps.GetState()), started, lastRun)
 	}
 	return tw.Flush()
 }
@@ -231,6 +235,13 @@ func runLogsFollow(ctx context.Context, server, name string, out io.Writer) erro
 	}
 }
 
+func formatType(t proto.ProcessType) string {
+	if t == proto.ProcessType_PROCESS_TYPE_ONESHOT {
+		return "oneshot"
+	}
+	return "service"
+}
+
 func formatState(s proto.ProcessState) string {
 	switch s {
 	case proto.ProcessState_PROCESS_STATE_RUNNING:
@@ -239,6 +250,10 @@ func formatState(s proto.ProcessState) string {
 		return "stopped"
 	case proto.ProcessState_PROCESS_STATE_NEEDS_RESTART:
 		return "needs-restart"
+	case proto.ProcessState_PROCESS_STATE_STARTING:
+		return "starting"
+	case proto.ProcessState_PROCESS_STATE_FAILED:
+		return "failed"
 	default:
 		return "unknown"
 	}
