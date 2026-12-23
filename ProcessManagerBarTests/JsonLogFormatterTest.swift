@@ -270,18 +270,18 @@ class JsonLogFormatterTest: XCTestCase {
 
     func testParsePanicReturnsNilForJsonLine() {
         let lines = [#"{"msg":"panic: not really"}"#]
-        XCTAssertNil(JsonLogFormatter.parsePanic(lines: lines, startIndex: 0))
+        XCTAssertNil(JsonLogFormatter().parsePanic(lines: lines, startIndex: 0))
     }
 
     func testParsePanicReturnsNilForPlainLine() {
         let lines = ["just an info line"]
-        XCTAssertNil(JsonLogFormatter.parsePanic(lines: lines, startIndex: 0))
+        XCTAssertNil(JsonLogFormatter().parsePanic(lines: lines, startIndex: 0))
     }
 
     func testParsePanicRequiresGoroutineHeader() {
         // "panic:" alone without a following goroutine header is not a Go panic
         let lines = ["panic: something happened", "next log line"]
-        XCTAssertNil(JsonLogFormatter.parsePanic(lines: lines, startIndex: 0))
+        XCTAssertNil(JsonLogFormatter().parsePanic(lines: lines, startIndex: 0))
     }
 
     func testParsePanicStopsAtNextJsonLine() {
@@ -368,7 +368,7 @@ class JsonLogFormatterTest: XCTestCase {
             "main.foo()",
             "    main.go:10 +0x1",
         ]
-        let parsed = JsonLogFormatter.parsePanic(lines: lines, startIndex: 1)
+        let parsed = JsonLogFormatter().parsePanic(lines: lines, startIndex: 1)
         XCTAssertNotNil(parsed)
         XCTAssertEqual(parsed?.consumedLines, 4)
     }

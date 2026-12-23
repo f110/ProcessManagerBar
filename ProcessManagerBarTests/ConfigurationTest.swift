@@ -23,12 +23,13 @@ class ConfigurationTest: XCTestCase {
         defer { try? FileManager.default.removeItem(at: tempFile) }
 
         let config = try Configuration.read(from: tempFile)
-        XCTAssertEqual(config.processes.count, 2)
-        XCTAssertEqual(config.processes[0].name, "web-server")
-        XCTAssertEqual(config.processes[0].command, ["go", "run", "./cmd/server"])
-        XCTAssertEqual(config.processes[0].dir, "/tmp/myproject")
-        XCTAssertEqual(config.processes[1].name, "worker")
-        XCTAssertEqual(config.processes[1].command, ["python", "worker.py"])
-        XCTAssertEqual(config.processes[1].dir, "/tmp/worker")
+        let processes = try XCTUnwrap(config.processes)
+        XCTAssertEqual(processes.count, 2)
+        XCTAssertEqual(processes[0].name, "web-server")
+        XCTAssertEqual(processes[0].command, ["go", "run", "./cmd/server"])
+        XCTAssertEqual(processes[0].dir, "/tmp/myproject")
+        XCTAssertEqual(processes[1].name, "worker")
+        XCTAssertEqual(processes[1].command, ["python", "worker.py"])
+        XCTAssertEqual(processes[1].dir, "/tmp/worker")
     }
 }
