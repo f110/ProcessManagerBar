@@ -218,7 +218,7 @@ struct TabButton: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Circle()
-                    .fill(stateColor)
+                    .fill(state.color)
                     .frame(width: 7, height: 7)
                 Text(title)
                     .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
@@ -232,16 +232,6 @@ struct TabButton: View {
             .foregroundColor(isSelected ? .accentColor : .primary)
         }
         .buttonStyle(.plain)
-    }
-
-    private var stateColor: Color {
-        switch state {
-        case .stopped: return .red
-        case .starting: return .blue
-        case .running: return .green
-        case .needsRestart: return .yellow
-        case .error: return .orange
-        }
     }
 }
 
@@ -1298,7 +1288,7 @@ struct TabPaletteView: View {
                         .frame(width: 12)
                 } else if let state = tab.state {
                     Circle()
-                        .fill(stateColor(state))
+                        .fill(state.color)
                         .frame(width: 7, height: 7)
                         .frame(width: 12)
                 } else {
@@ -1361,15 +1351,5 @@ struct TabPaletteView: View {
         }
         let idx = max(0, min(selectedIndex, current.count - 1))
         onSelect(current[idx].id)
-    }
-
-    private func stateColor(_ state: ProcessState) -> Color {
-        switch state {
-        case .stopped: return .red
-        case .starting: return .blue
-        case .running: return .green
-        case .needsRestart: return .yellow
-        case .error: return .orange
-        }
     }
 }

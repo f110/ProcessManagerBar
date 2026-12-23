@@ -149,7 +149,7 @@ struct ProcessRowView: View {
     var body: some View {
         HStack(spacing: 10) {
             Circle()
-                .fill(stateColor)
+                .fill(process.state.color)
                 .frame(width: 8, height: 8)
                 .help(stateTooltip)
             Text(process.config.name)
@@ -214,16 +214,6 @@ struct ProcessRowView: View {
         }
     }
 
-    private var stateColor: Color {
-        switch process.state {
-        case .stopped: return .red
-        case .starting: return .blue
-        case .running: return .green
-        case .needsRestart: return .yellow
-        case .error: return .orange
-        }
-    }
-
     private var stateTooltip: String {
         switch process.state {
         case .stopped: return "停止"
@@ -231,6 +221,18 @@ struct ProcessRowView: View {
         case .running: return "実行中"
         case .needsRestart: return "要再起動"
         case .error(let msg): return msg
+        }
+    }
+}
+
+extension ProcessState {
+    var color: Color {
+        switch self {
+        case .stopped: return .red
+        case .starting: return .blue
+        case .running: return .green
+        case .needsRestart: return .yellow
+        case .error: return .orange
         }
     }
 }
