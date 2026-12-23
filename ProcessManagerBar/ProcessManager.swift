@@ -89,6 +89,7 @@ final class LocalManagedProcess: ManagedProcess {
     private var stderrPipe: Pipe?
     private var eventStream: FSEventStreamRef?
     private var isRestarting = false
+    private var isStopping = false
     private var probeTask: Task<Void, Never>?
 
     override func start() {
@@ -187,7 +188,8 @@ final class LocalManagedProcess: ManagedProcess {
                 if self.state != .needsRestart {
                     self.state = .stopped
                 }
-                if terminatedProcess.terminationReason == .uncaughtSignal || terminatedProcess.terminationStatus != 0 {
+                let failed = terminatedProcess.terminationReason == .uncaughtSignal || terminatedProcess.terminationStatus != 0
+                if failed && !self.isStopping {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                         guard let self = self, self.state == .stopped else { return }
                         self.start()
@@ -202,6 +204,7 @@ final class LocalManagedProcess: ManagedProcess {
             let myPgid = getpgrp()
             setpgid(childPid, myPgid)
             self.process = proc
+            isStopping = false
             let ports = (config.probePorts ?? []).filter { $0 > 0 }
             if !ports.isEmpty {
                 state = .starting
@@ -220,6 +223,8 @@ final class LocalManagedProcess: ManagedProcess {
 
     override func stop() {
         AppLogger.shared.log("[\(config.name)] stopping process")
+        isStopping = true
+        isRestarting = false
         stopFileWatching()
         guard let proc = process, proc.isRunning else {
             state = .stopped
@@ -237,6 +242,7 @@ final class LocalManagedProcess: ManagedProcess {
             return
         }
         isRestarting = true
+        isStopping = false
         terminateProcess(proc)
     }
 
