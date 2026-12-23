@@ -36,6 +36,8 @@ processes:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Process identifier |
+| `type` | string | No | `service` (default) for a long-running process, or `oneshot` for a command that runs to completion. See [Oneshot processes](#oneshot-processes). |
+| `restart_on_failure` | bool | No | `oneshot` only. Run the command again two seconds after it fails, until it succeeds or is stopped (default: `false`, which leaves it failed). A `service` is always restarted on failure. |
 | `command` | string[] | Yes | Command and arguments to execute |
 | `dir` | string | Yes | Working directory |
 | `log_file` | string | No | Log file path |
@@ -47,6 +49,25 @@ processes:
 - Leading `~` is expanded to the user's home directory in `dir`, `log_file`, and every `command` entry.
 - `command` array supports `$DIR` variable, which is replaced with the `dir` value.
 - When `watch` is enabled, changes in the working directory trigger a process restart. The following directories are ignored: `.git`, `node_modules`, `vendor`, `.build`, `__pycache__`, `.svn`, `.hg`.
+
+### Oneshot processes
+
+```yaml
+processes:
+  - name: migrate
+    type: oneshot
+    command: ["./migrate.sh"]
+    dir: /path/to/project
+  - name: wait-for-db
+    type: oneshot
+    restart_on_failure: true
+    command: ["./wait-for-db.sh"]
+    dir: /path/to/project
+```
+
+- A oneshot process runs only when you start it. It is not started when the configuration is loaded or by "全て起動".
+- The menu bar app lists oneshot processes in their own section with the time of the last run. `pmctl status` shows it in the `LAST RUN` column.
+- The time of the last run is saved per configuration file and survives restarts. The daemon keeps it in `~/Library/Application Support/ProcessManagerBar/`, and the menu bar app keeps it in its preferences when it runs processes itself, so the two modes don't share it.
 
 ### Example
 
@@ -101,7 +122,7 @@ server: tcp://127.0.0.1:9000
 ```sh
 pmctl status                 # list all processes
 pmctl status <name>          # show one process
-pmctl restart <name>         # restart a process
+pmctl restart <name>         # restart a process, or run a oneshot process
 pmctl logs <name>            # print captured logs
 pmctl logs <name> -f         # follow logs (tail -f)
 pmctl logs                   # print process-manager's own log
