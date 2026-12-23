@@ -8,11 +8,13 @@ enum ProcessState: Equatable {
     case starting
     case running
     case needsRestart
+    case failed
     case error(String)
 
     static func == (lhs: ProcessState, rhs: ProcessState) -> Bool {
         switch (lhs, rhs) {
-        case (.stopped, .stopped), (.starting, .starting), (.running, .running), (.needsRestart, .needsRestart):
+        case (.stopped, .stopped), (.starting, .starting), (.running, .running), (.needsRestart, .needsRestart),
+             (.failed, .failed):
             return true
         case (.error(let a), .error(let b)):
             return a == b
@@ -33,6 +35,7 @@ class ManagedProcess: ObservableObject, Identifiable {
 
     @Published var state: ProcessState = .stopped
     @Published var logOutput: String = ""
+    @Published var lastRunAt: Date?
     var maxLogLines: Int = Configuration.defaultMaxLogLines
     let jsonLogFormatter: JsonLogFormatter = JsonLogFormatter()
 
@@ -91,9 +94,24 @@ final class LocalManagedProcess: ManagedProcess {
     private var isRestarting = false
     private var isStopping = false
     private var probeTask: Task<Void, Never>?
+    private var restartItem: DispatchWorkItem?
+    private let lastRuns: LastRunStore
+    private let restartDelay: TimeInterval
+
+    var isWaitingRestart: Bool { restartItem != nil }
+
+    init(config: ProcessConfig, lastRuns: LastRunStore, restartDelay: TimeInterval = 2.0) {
+        self.lastRuns = lastRuns
+        self.restartDelay = restartDelay
+        super.init(config: config)
+        if config.isOneshot {
+            lastRunAt = lastRuns.get(config.name)
+        }
+    }
 
     override func start() {
-        guard state != .running && state != .starting else { return }
+        guard isWaitingRestart || (state != .running && state != .starting) else { return }
+        cancelPendingRestart()
 
         guard !config.command.isEmpty else {
             state = .error("コマンドが指定されていません")
@@ -185,14 +203,18 @@ final class LocalManagedProcess: ManagedProcess {
                     return
                 }
                 AppLogger.shared.log("[\(self.config.name)] process stopped (status=\(terminatedProcess.terminationStatus))")
-                if self.state != .needsRestart {
+                if self.state != .needsRestart || self.config.isOneshot {
                     self.state = .stopped
                 }
                 let failed = terminatedProcess.terminationReason == .uncaughtSignal || terminatedProcess.terminationStatus != 0
                 if failed && !self.isStopping {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-                        guard let self = self, self.state == .stopped else { return }
-                        self.start()
+                    if !self.config.isOneshot {
+                        if self.state == .stopped { self.scheduleRestart() }
+                    } else if self.config.restartOnFailure ?? false {
+                        self.state = .running
+                        self.scheduleRestart()
+                    } else {
+                        self.state = .failed
                     }
                 }
             }
@@ -205,6 +227,11 @@ final class LocalManagedProcess: ManagedProcess {
             setpgid(childPid, myPgid)
             self.process = proc
             isStopping = false
+            if config.isOneshot {
+                let now = Date()
+                lastRunAt = now
+                lastRuns.set(config.name, at: now)
+            }
             let ports = (config.probePorts ?? []).filter { $0 > 0 }
             if !ports.isEmpty {
                 state = .starting
@@ -226,6 +253,10 @@ final class LocalManagedProcess: ManagedProcess {
         isStopping = true
         isRestarting = false
         stopFileWatching()
+        if cancelPendingRestart() {
+            state = config.isOneshot ? .failed : .stopped
+            return
+        }
         guard let proc = process, proc.isRunning else {
             state = .stopped
             return
@@ -244,6 +275,23 @@ final class LocalManagedProcess: ManagedProcess {
         isRestarting = true
         isStopping = false
         terminateProcess(proc)
+    }
+
+    private func scheduleRestart() {
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self, self.isWaitingRestart else { return }
+            self.start()
+        }
+        restartItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + restartDelay, execute: item)
+    }
+
+    @discardableResult
+    private func cancelPendingRestart() -> Bool {
+        guard let item = restartItem else { return false }
+        item.cancel()
+        restartItem = nil
+        return true
     }
 
     private func terminateProcess(_ proc: Process) {
@@ -503,6 +551,32 @@ final class RemoteManagedProcess: ManagedProcess {
     }
 }
 
+// MARK: - Last Run Store
+
+/// Persists when each oneshot process was last started in local mode.
+final class LastRunStore {
+    private static let defaultsKey = "lastRunAt"
+
+    private let configPath: String
+    private let defaults: UserDefaults
+
+    init(configPath: String, defaults: UserDefaults) {
+        self.configPath = configPath
+        self.defaults = defaults
+    }
+
+    func get(_ name: String) -> Date? {
+        let all = defaults.dictionary(forKey: Self.defaultsKey) as? [String: [String: Date]]
+        return all?[configPath]?[name]
+    }
+
+    func set(_ name: String, at date: Date) {
+        var all = defaults.dictionary(forKey: Self.defaultsKey) as? [String: [String: Date]] ?? [:]
+        all[configPath, default: [:]][name] = date
+        defaults.set(all, forKey: Self.defaultsKey)
+    }
+}
+
 // MARK: - App Logger
 
 class AppLogger: ObservableObject {
@@ -603,10 +677,18 @@ class ProcessSupervisor: ObservableObject {
     @Published var configFileURL: URL? {
         didSet {
             if let url = configFileURL {
-                UserDefaults.standard.set(url.path, forKey: "configFilePath")
+                defaults.set(url.path, forKey: "configFilePath")
                 loadConfiguration()
             }
         }
+    }
+
+    var services: [ManagedProcess] {
+        processes.filter { !$0.config.isOneshot }
+    }
+
+    var oneshots: [ManagedProcess] {
+        processes.filter { $0.config.isOneshot }
     }
 
     var hasProcessesNeedingRestart: Bool {
@@ -618,11 +700,12 @@ class ProcessSupervisor: ObservableObject {
     }
 
     var multipleStoppedProcesses: Bool {
-        processes.lazy.filter { $0.state == .stopped }.prefix(2).count >= 2
+        services.lazy.filter { $0.state == .stopped }.prefix(2).count >= 2
     }
 
     @Published private(set) var isRemoteMode: Bool = false
 
+    private let defaults: UserDefaults
     private var cancellables = Set<AnyCancellable>()
     private var remoteClient: AnyObject?
     private var remoteRunTask: Task<Void, Never>?
@@ -630,10 +713,11 @@ class ProcessSupervisor: ObservableObject {
     private var remoteSystemLogTask: Task<Void, Never>?
     private var pendingRemoteTeardown: Task<Void, Never>?
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         _ = ShellEnvironment.shared
 
-        if let savedPath = UserDefaults.standard.string(forKey: "configFilePath") {
+        if let savedPath = defaults.string(forKey: "configFilePath") {
             let url = URL(fileURLWithPath: savedPath)
             if FileManager.default.fileExists(atPath: savedPath) {
                 self.configFileURL = url
@@ -672,13 +756,14 @@ class ProcessSupervisor: ObservableObject {
                 }
             }
 
+            let lastRuns = LastRunStore(configPath: url.path, defaults: defaults)
             var newProcesses: [ManagedProcess] = []
             for procConfig in configProcesses {
                 if let existing = oldProcesses.first(where: { $0.config.name == procConfig.name && $0.config == procConfig }) {
                     newProcesses.append(existing)
                 } else {
                     oldProcesses.first(where: { $0.config.name == procConfig.name })?.stop()
-                    let managed = LocalManagedProcess(config: procConfig)
+                    let managed = LocalManagedProcess(config: procConfig, lastRuns: lastRuns)
                     newProcesses.append(managed)
                 }
             }
@@ -766,16 +851,17 @@ class ProcessSupervisor: ObservableObject {
         var next: [ManagedProcess] = []
         for status in statuses {
             let proc: RemoteManagedProcess
-            if let existing = byName[status.name], existing.config.command == status.command {
+            if let existing = byName[status.name], existing.config.command == status.command, existing.config.type == status.type {
                 byName.removeValue(forKey: status.name)
                 proc = existing
             } else {
                 byName.removeValue(forKey: status.name)
-                let cfg = ProcessConfig(name: status.name, command: status.command, dir: "", logFile: nil, watch: nil)
+                let cfg = ProcessConfig(name: status.name, type: status.type, command: status.command, dir: "")
                 proc = RemoteManagedProcess(config: cfg, client: client)
             }
             proc.maxLogLines = maxLogLines
             proc.applyRemoteState(status.state)
+            proc.lastRunAt = status.lastRunAt
             next.append(proc)
         }
 
@@ -810,7 +896,7 @@ class ProcessSupervisor: ObservableObject {
     }
 
     func startAll() {
-        for proc in processes {
+        for proc in services {
             if proc.state == .stopped {
                 proc.start()
             }

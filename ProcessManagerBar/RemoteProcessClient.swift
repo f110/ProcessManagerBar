@@ -2,11 +2,31 @@ import Foundation
 import GRPCCore
 import GRPCNIOTransportHTTP2
 import GRPCProtobuf
+import SwiftProtobuf
 
 struct RemoteProcessStatus {
     let name: String
     let state: ProcessState
     let command: [String]
+    let type: ProcessType
+    let lastRunAt: Date?
+}
+
+extension RemoteProcessStatus {
+    init(_ status: Process_ProcessStatus) {
+        name = status.name
+        command = status.command
+        type = status.type == .oneshot ? .oneshot : .service
+        lastRunAt = status.hasLastRunAt ? status.lastRunAt.date : nil
+        switch status.state {
+        case .running: state = .running
+        case .stop: state = .stopped
+        case .needsRestart: state = .needsRestart
+        case .starting: state = .starting
+        case .failed: state = .failed
+        default: state = .stopped
+        }
+    }
 }
 
 @available(macOS 15.0, *)
@@ -67,17 +87,7 @@ final class RemoteProcessClient {
     func fetchStatus() async throws -> [RemoteProcessStatus] {
         guard let p = processClient else { return [] }
         let response = try await p.status(Process_RequestStatus())
-        return response.processes.map { item in
-            let state: ProcessState
-            switch item.state {
-            case .running: state = .running
-            case .stop: state = .stopped
-            case .needsRestart: state = .needsRestart
-            case .starting: state = .starting
-            default: state = .stopped
-            }
-            return RemoteProcessStatus(name: item.name, state: state, command: item.command)
-        }
+        return response.processes.map(RemoteProcessStatus.init)
     }
 
     func start(name: String) async throws {
@@ -113,17 +123,7 @@ final class RemoteProcessClient {
         do {
             try await p.watchStatus(req) { response in
                 for try await message in response.messages {
-                    let statuses = message.processes.map { item -> RemoteProcessStatus in
-                        let state: ProcessState
-                        switch item.state {
-                        case .running: state = .running
-                        case .stop: state = .stopped
-                        case .needsRestart: state = .needsRestart
-                        default: state = .stopped
-                        }
-                        return RemoteProcessStatus(name: item.name, state: state, command: item.command)
-                    }
-                    handler(statuses)
+                    handler(message.processes.map(RemoteProcessStatus.init))
                 }
             }
         } catch {

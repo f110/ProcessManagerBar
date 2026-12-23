@@ -210,7 +210,7 @@ struct ProcessRowView: View {
     private var isRunning: Bool {
         switch process.state {
         case .running, .needsRestart, .starting: return true
-        case .stopped, .error: return false
+        case .stopped, .failed, .error: return false
         }
     }
 
@@ -220,6 +220,7 @@ struct ProcessRowView: View {
         case .starting: return "起動中（プローブ待ち）"
         case .running: return "実行中"
         case .needsRestart: return "要再起動"
+        case .failed: return "失敗"
         case .error(let msg): return msg
         }
     }
@@ -232,6 +233,7 @@ extension ProcessState {
         case .starting: return .blue
         case .running: return .green
         case .needsRestart: return .yellow
+        case .failed: return .red
         case .error: return .orange
         }
     }

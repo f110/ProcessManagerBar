@@ -1,8 +1,15 @@
 import Foundation
 import Yams
 
+enum ProcessType: String, Codable {
+    case service
+    case oneshot
+}
+
 struct ProcessConfig: Codable, Identifiable, Equatable {
     var name: String
+    var type: ProcessType?
+    var restartOnFailure: Bool?
     var command: [String]
     var dir: String
     var logFile: String?
@@ -10,9 +17,11 @@ struct ProcessConfig: Codable, Identifiable, Equatable {
     var probePorts: [Int]?
 
     var id: String { name }
+    var isOneshot: Bool { type == .oneshot }
 
     enum CodingKeys: String, CodingKey {
-        case name, command, dir, watch
+        case name, type, command, dir, watch
+        case restartOnFailure = "restart_on_failure"
         case logFile = "log_file"
         case probePorts = "probe_ports"
     }
@@ -22,6 +31,8 @@ extension ProcessConfig {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decode(String.self, forKey: .name)
+        type = try c.decodeIfPresent(ProcessType.self, forKey: .type)
+        restartOnFailure = try c.decodeIfPresent(Bool.self, forKey: .restartOnFailure)
         command = try c.decodeIfPresent([String].self, forKey: .command) ?? []
         dir = try c.decodeIfPresent(String.self, forKey: .dir) ?? ""
         logFile = try c.decodeIfPresent(String.self, forKey: .logFile)

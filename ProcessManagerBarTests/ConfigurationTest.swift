@@ -32,4 +32,37 @@ class ConfigurationTest: XCTestCase {
         XCTAssertEqual(processes[1].command, ["python", "worker.py"])
         XCTAssertEqual(processes[1].dir, "/tmp/worker")
     }
+
+    func testReadOneshot() throws {
+        let processes = try XCTUnwrap(try read("""
+        processes:
+          - name: http
+            command: ["true"]
+          - name: migrate
+            type: oneshot
+            restart_on_failure: true
+          - name: seed
+            type: oneshot
+        """).processes)
+        XCTAssertFalse(processes[0].isOneshot)
+        XCTAssertTrue(processes[1].isOneshot)
+        XCTAssertEqual(processes[1].restartOnFailure, true)
+        XCTAssertTrue(processes[2].isOneshot)
+        XCTAssertNil(processes[2].restartOnFailure)
+    }
+
+    func testReadUnknownType() {
+        XCTAssertThrowsError(try read("""
+        processes:
+          - name: migrate
+            type: one-shot
+        """))
+    }
+
+    private func read(_ yaml: String) throws -> Configuration {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yaml")
+        try yaml.write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try Configuration.read(from: file)
+    }
 }
