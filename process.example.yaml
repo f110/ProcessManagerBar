@@ -1,0 +1,38 @@
+server: tcp://127.0.0.1:9000
+
+max_log_lines: 1000
+
+processes:
+  # Services keep running and are restarted when they fail.
+  - name: http
+    command: ["/usr/bin/python3", "-m", "http.server", "18080", "--bind", "127.0.0.1"]
+    dir: /tmp
+    probe_ports: [18080]
+
+  - name: clock
+    command: ["/bin/sh", "-c", "while true; do date; sleep 5; done"]
+    dir: /tmp
+    log_file: /tmp/process-manager-clock.log
+
+  # Oneshot processes run only when you start them.
+  - name: hello
+    type: oneshot
+    command: ["/bin/sh", "-c", "echo hello; sleep 3; echo done"]
+    dir: /tmp
+
+  # Stays failed because restart_on_failure is false by default.
+  - name: always-fail
+    type: oneshot
+    command: ["/bin/sh", "-c", "echo 'something went wrong' >&2; exit 1"]
+    dir: /tmp
+
+  # Runs again until the http process accepts requests.
+  - name: wait-for-http
+    type: oneshot
+    restart_on_failure: true
+    command: ["/bin/sh", "-c", "curl -fsS -o /dev/null http://127.0.0.1:18080/ && echo http is ready"]
+    dir: /tmp
+
+links:
+  - name: http
+    url: http://127.0.0.1:18080

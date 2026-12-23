@@ -8,7 +8,7 @@ macOS menu bar application for managing local development processes.
 
 ## Configuration
 
-Create a YAML configuration file (e.g., `process.yaml`) to define managed processes.
+Create a YAML configuration file (e.g., `process.yaml`) to define managed processes. See [process.example.yaml](process.example.yaml) for a sample that works as is.
 
 ### Format
 
