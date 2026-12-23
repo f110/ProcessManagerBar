@@ -22,6 +22,7 @@ type Manager struct {
 
 	configPath  string
 	maxLogLines int
+	lastRuns    *LastRunStore
 
 	mu        sync.RWMutex
 	processes []*managedProcess
@@ -35,17 +36,18 @@ type Manager struct {
 
 var _ proto.ProcessManagerServer = (*Manager)(nil)
 
-func NewManager(cfg *config.Configuration, configPath string) *Manager {
+func NewManager(cfg *config.Configuration, configPath string, lastRuns *LastRunStore) *Manager {
 	m := &Manager{
 		configPath:  configPath,
 		maxLogLines: cfg.MaxLogLines,
+		lastRuns:    lastRuns,
 		byName:      make(map[string]*managedProcess),
 		links:       append([]config.Link(nil), cfg.Links...),
 		sysLog:      newLogSink(cfg.MaxLogLines),
 		statusSubs:  make(map[chan struct{}]struct{}),
 	}
 	for _, pc := range cfg.Processes {
-		mp := newManagedProcess(pc, cfg.MaxLogLines, m.notifyStatus)
+		mp := newManagedProcess(pc, cfg.MaxLogLines, m.notifyStatus, lastRuns)
 		m.processes = append(m.processes, mp)
 		m.byName[pc.Name] = mp
 	}
@@ -125,16 +127,25 @@ func (m *Manager) statusFor(p *managedProcess) *proto.ProcessStatus {
 		st = proto.ProcessState_PROCESS_STATE_STARTING
 	case stateNeedsRestart:
 		st = proto.ProcessState_PROCESS_STATE_NEEDS_RESTART
-	case stateStopping, stateRestarting:
+	case stateStopping, stateRestarting, stateWaitingRestart:
 		st = proto.ProcessState_PROCESS_STATE_RUNNING
+	case stateFailed:
+		st = proto.ProcessState_PROCESS_STATE_FAILED
 	}
 	ps := proto.ProcessStatus_builder{
 		Name:    new(p.Name()),
 		State:   &st,
 		Command: p.Command(),
+		Type:    new(proto.ProcessType_PROCESS_TYPE_SERVICE),
 	}
 	if !startedAt.IsZero() {
 		ps.StartedAt = timestamppb.New(startedAt)
+	}
+	if p.isOneshot() {
+		ps.Type = new(proto.ProcessType_PROCESS_TYPE_ONESHOT)
+		if lastRun := m.lastRuns.Get(p.Name()); !lastRun.IsZero() {
+			ps.LastRunAt = timestamppb.New(lastRun)
+		}
 	}
 	return ps.Build()
 }
@@ -236,7 +247,7 @@ func (m *Manager) Reload(_ context.Context, _ *proto.RequestReload) (*proto.Resp
 		existing, ok := m.byName[pc.Name]
 		switch {
 		case !ok:
-			mp := newManagedProcess(pc, m.maxLogLines, m.notifyStatus)
+			mp := newManagedProcess(pc, m.maxLogLines, m.notifyStatus, m.lastRuns)
 			newProcesses = append(newProcesses, mp)
 			newByName[pc.Name] = mp
 			added = append(added, pc.Name)
@@ -246,7 +257,7 @@ func (m *Manager) Reload(_ context.Context, _ *proto.RequestReload) (*proto.Resp
 			unchanged = append(unchanged, pc.Name)
 		default:
 			toStop = append(toStop, existing)
-			mp := newManagedProcess(pc, m.maxLogLines, m.notifyStatus)
+			mp := newManagedProcess(pc, m.maxLogLines, m.notifyStatus, m.lastRuns)
 			newProcesses = append(newProcesses, mp)
 			newByName[pc.Name] = mp
 			changed = append(changed, pc.Name)

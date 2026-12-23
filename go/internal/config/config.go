@@ -9,13 +9,22 @@ import (
 
 const DefaultMaxLogLines = 1000
 
+type ProcessType string
+
+const (
+	ProcessTypeService ProcessType = "service"
+	ProcessTypeOneshot ProcessType = "oneshot"
+)
+
 type ProcessConfig struct {
-	Name       string   `yaml:"name"`
-	Command    []string `yaml:"command"`
-	Dir        string   `yaml:"dir"`
-	LogFile    string   `yaml:"log_file,omitempty"`
-	Watch      bool     `yaml:"watch,omitempty"`
-	ProbePorts []int    `yaml:"probe_ports,omitempty"`
+	Name             string      `yaml:"name"`
+	Type             ProcessType `yaml:"type,omitempty"`
+	RestartOnFailure bool        `yaml:"restart_on_failure,omitempty"`
+	Command          []string    `yaml:"command"`
+	Dir              string      `yaml:"dir"`
+	LogFile          string      `yaml:"log_file,omitempty"`
+	Watch            bool        `yaml:"watch,omitempty"`
+	ProbePorts       []int       `yaml:"probe_ports,omitempty"`
 }
 
 type Link struct {
@@ -41,6 +50,16 @@ func Read(path string) (*Configuration, error) {
 	}
 	if cfg.MaxLogLines <= 0 {
 		cfg.MaxLogLines = DefaultMaxLogLines
+	}
+	for i := range cfg.Processes {
+		p := &cfg.Processes[i]
+		switch p.Type {
+		case "":
+			p.Type = ProcessTypeService
+		case ProcessTypeService, ProcessTypeOneshot:
+		default:
+			return nil, fmt.Errorf("process %q: unknown type %q", p.Name, p.Type)
+		}
 	}
 	return cfg, nil
 }

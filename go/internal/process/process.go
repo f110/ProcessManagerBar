@@ -3,6 +3,8 @@ package process
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +29,8 @@ const (
 	probeTimeout  = 2 * time.Second
 )
 
+var restartDelay = 2 * time.Second
+
 var ignoredDirNames = map[string]struct{}{
 	".git":         {},
 	"node_modules": {},
@@ -48,26 +52,30 @@ const (
 	stateRestarting
 	stateNeedsRestart
 	stateStarting
+	stateFailed
+	stateWaitingRestart
 )
 
 type managedProcess struct {
 	cfg         config.ProcessConfig
 	maxLogLines int
 	notify      func()
+	lastRuns    *LastRunStore
 
-	mu          sync.Mutex
-	cmd         *exec.Cmd
-	startedAt   time.Time
-	logFile     *os.File
-	logSink     *logSink
-	watcher     *fsnotify.Watcher
-	cancelWait  context.CancelFunc
-	cancelProbe context.CancelFunc
+	mu           sync.Mutex
+	cmd          *exec.Cmd
+	startedAt    time.Time
+	logFile      *os.File
+	logSink      *logSink
+	watcher      *fsnotify.Watcher
+	cancelWait   context.CancelFunc
+	cancelProbe  context.CancelFunc
+	restartTimer *time.Timer
 
 	state processState // guarded by mu
 }
 
-func newManagedProcess(cfg config.ProcessConfig, maxLogLines int, notify func()) *managedProcess {
+func newManagedProcess(cfg config.ProcessConfig, maxLogLines int, notify func(), lastRuns *LastRunStore) *managedProcess {
 	if notify == nil {
 		notify = func() {}
 	}
@@ -75,6 +83,7 @@ func newManagedProcess(cfg config.ProcessConfig, maxLogLines int, notify func())
 		cfg:         cfg,
 		maxLogLines: maxLogLines,
 		notify:      notify,
+		lastRuns:    lastRuns,
 		logSink:     newLogSink(maxLogLines),
 	}
 }
@@ -101,14 +110,35 @@ func (p *managedProcess) SubscribeLogs() (<-chan []byte, func()) {
 	return p.logSink.Subscribe()
 }
 
+func (p *managedProcess) isOneshot() bool {
+	return p.cfg.Type == config.ProcessTypeOneshot
+}
+
 func (p *managedProcess) Start() error {
 	p.mu.Lock()
-	if p.state != stateStopped {
+	switch p.state {
+	case stateStopped, stateFailed, stateWaitingRestart:
+	default:
 		p.mu.Unlock()
 		return nil
 	}
+	err := p.startLocked()
+	p.mu.Unlock()
+	p.notify()
+	return err
+}
+
+func (p *managedProcess) startLocked() error {
+	p.cancelRestartLocked()
+	err := p.execLocked()
+	if err != nil && p.isOneshot() {
+		p.state = stateFailed
+	}
+	return err
+}
+
+func (p *managedProcess) execLocked() error {
 	if len(p.cfg.Command) == 0 {
-		p.mu.Unlock()
 		return errors.New("command is empty")
 	}
 
@@ -117,7 +147,6 @@ func (p *managedProcess) Start() error {
 
 	resolved, err := resolveExecutable(executable, expandedDir)
 	if err != nil {
-		p.mu.Unlock()
 		return err
 	}
 
@@ -134,12 +163,10 @@ func (p *managedProcess) Start() error {
 	if p.cfg.LogFile != "" {
 		expandedPath := expandTilde(p.cfg.LogFile)
 		if err := os.MkdirAll(filepath.Dir(expandedPath), 0o755); err != nil {
-			p.mu.Unlock()
 			return fmt.Errorf("create log dir: %w", err)
 		}
 		f, err := os.OpenFile(expandedPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
 		if err != nil {
-			p.mu.Unlock()
 			return fmt.Errorf("open log file: %w", err)
 		}
 		p.logFile = f
@@ -155,7 +182,6 @@ func (p *managedProcess) Start() error {
 			p.logFile.Close()
 			p.logFile = nil
 		}
-		p.mu.Unlock()
 		return fmt.Errorf("start process: %w", err)
 	}
 
@@ -167,6 +193,11 @@ func (p *managedProcess) Start() error {
 		p.state = stateRunning
 	}
 	p.startedAt = time.Now()
+	if p.isOneshot() {
+		if err := p.lastRuns.Set(p.cfg.Name, p.startedAt); err != nil {
+			log.Printf("[%s] save last run time failed: %v", p.cfg.Name, err)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancelWait = cancel
 
@@ -183,9 +214,6 @@ func (p *managedProcess) Start() error {
 		p.cancelProbe = cancelProbe
 		go p.probeLoop(probeCtx, probePorts)
 	}
-
-	p.mu.Unlock()
-	p.notify()
 
 	go p.waitProcess(ctx, cmd)
 	return nil
@@ -281,7 +309,18 @@ func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
 	}
 
 	prev := p.state
+	failed := (exitCode != 0 || err != nil) && prev != stateRestarting && prev != stateStopping
 	p.state = stateStopped
+	switch {
+	case !failed:
+	case !p.isOneshot():
+		p.scheduleRestartLocked()
+	case p.cfg.RestartOnFailure:
+		p.state = stateWaitingRestart
+		p.scheduleRestartLocked()
+	default:
+		p.state = stateFailed
+	}
 	p.mu.Unlock()
 	p.notify()
 
@@ -297,29 +336,49 @@ func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
 		if err := p.Start(); err != nil {
 			log.Printf("[%s] restart failed: %v", p.cfg.Name, err)
 		}
-		return
 	}
-	if prev == stateStopping {
-		return
-	}
+}
 
-	if exitCode != 0 || err != nil {
-		time.AfterFunc(2*time.Second, func() {
-			p.mu.Lock()
-			running := p.state != stateStopped
+// scheduleRestartLocked must be called with p.mu held.
+func (p *managedProcess) scheduleRestartLocked() {
+	var t *time.Timer
+	t = time.AfterFunc(restartDelay, func() {
+		p.mu.Lock()
+		if p.restartTimer != t {
 			p.mu.Unlock()
-			if running {
-				return
-			}
-			if err := p.Start(); err != nil {
-				log.Printf("[%s] auto-restart failed: %v", p.cfg.Name, err)
-			}
-		})
+			return
+		}
+		err := p.startLocked()
+		p.mu.Unlock()
+		p.notify()
+		if err != nil {
+			log.Printf("[%s] auto-restart failed: %v", p.cfg.Name, err)
+		}
+	})
+	p.restartTimer = t
+}
+
+// cancelRestartLocked must be called with p.mu held.
+func (p *managedProcess) cancelRestartLocked() bool {
+	if p.restartTimer == nil {
+		return false
 	}
+	p.restartTimer.Stop()
+	p.restartTimer = nil
+	return true
 }
 
 func (p *managedProcess) Stop() error {
 	p.mu.Lock()
+	if p.cancelRestartLocked() {
+		if p.isOneshot() {
+			p.state = stateFailed
+		}
+		p.mu.Unlock()
+		p.notify()
+		log.Printf("[%s] pending restart canceled", p.cfg.Name)
+		return nil
+	}
 	if p.state == stateStopped || p.cmd == nil {
 		p.mu.Unlock()
 		return nil
@@ -455,6 +514,76 @@ func shouldIgnorePath(path string) bool {
 		}
 	}
 	return false
+}
+
+// LastRunStore persists when each oneshot process was last started.
+type LastRunStore struct {
+	path string
+
+	mu   sync.Mutex
+	runs map[string]time.Time
+}
+
+// OpenLastRunStore loads the store from path. An unreadable file is treated as
+// empty because losing the history must not prevent the daemon from starting.
+func OpenLastRunStore(path string) *LastRunStore {
+	s := &LastRunStore{path: path, runs: make(map[string]time.Time)}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("read last run times: %v", err)
+		}
+		return s
+	}
+	runs := make(map[string]time.Time)
+	if err := json.Unmarshal(data, &runs); err != nil {
+		log.Printf("parse last run times in %s: %v", path, err)
+		return s
+	}
+	if runs != nil {
+		s.runs = runs
+	}
+	return s
+}
+
+// DefaultLastRunPath returns the location of the store for the configuration
+// file. Each configuration file has its own store so that daemons running with
+// different configurations don't overwrite each other.
+func DefaultLastRunPath(configPath string) (string, error) {
+	abs, err := filepath.Abs(configPath)
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "ProcessManagerBar", fmt.Sprintf("last-run-%x.json", sha256.Sum256([]byte(abs)))), nil
+}
+
+// Get returns the zero time if the process has never run.
+func (s *LastRunStore) Get(name string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runs[name]
+}
+
+func (s *LastRunStore) Set(name string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs[name] = at
+	data, err := json.Marshal(s.runs)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
 }
 
 func resolveExecutable(executable, dir string) (string, error) {

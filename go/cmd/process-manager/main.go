@@ -46,7 +46,11 @@ func processManager() error {
 			}
 			defer cleanup()
 
-			mgr := process.NewManager(cfg, confFile)
+			lastRunPath, err := process.DefaultLastRunPath(confFile)
+			if err != nil {
+				return fmt.Errorf("locate last run times: %w", err)
+			}
+			mgr := process.NewManager(cfg, confFile, process.OpenLastRunStore(lastRunPath))
 			log.SetOutput(io.MultiWriter(os.Stderr, mgr.SystemLogWriter()))
 
 			grpcServer := grpc.NewServer()
