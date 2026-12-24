@@ -50,6 +50,7 @@ processes:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Process identifier |
+| `group` | string | No | Name of the group under which the menu bar app lists the process. See [Process groups](#process-groups). |
 | `type` | string | No | `service` (default) for a long-running process, or `oneshot` for a command that runs to completion. See [Oneshot processes](#oneshot-processes). |
 | `restart_on_failure` | bool | No | `oneshot` only. Run the command again two seconds after it fails, until it succeeds or is stopped (default: `false`, which leaves it failed). A `service` is always restarted on failure. |
 | `command` | string[] | Yes | Command and arguments to execute |
@@ -82,8 +83,30 @@ processes:
 ```
 
 - A oneshot process runs only when you start it. It is not started by "全て起動".
-- The menu bar app lists oneshot processes in their own section with the time of the last run. `pmctl status` shows it in the `LAST RUN` column.
+- The menu bar app shows the time of the last run, and lists oneshot processes without `group` in their own section. `pmctl status` shows it in the `LAST RUN` column.
 - The time of the last run is saved per configuration file and survives restarts. It is kept in `~/Library/Application Support/ProcessManagerBar/`.
+
+### Process groups
+
+```yaml
+processes:
+  - name: api
+    group: myapp
+    command: ["go", "run", "./cmd/api"]
+    dir: /path/to/project
+  - name: migrate
+    group: myapp
+    type: oneshot
+    command: ["./migrate.sh"]
+    dir: /path/to/project
+  - name: postgres
+    command: ["postgres", "-D", "/path/to/data"]
+    dir: /path/to/data
+```
+
+- The menu bar app shows each group as a section, in the order in which the groups first appear in the configuration. Services and oneshot processes of a group are listed together.
+- Processes without `group` are listed after the groups.
+- `group` only affects how processes are displayed, but changing it is a change of the process config: like any other field, reloading stops the running process.
 
 ### Example
 

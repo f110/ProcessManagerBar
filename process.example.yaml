@@ -1,8 +1,10 @@
 max_log_lines: 1000
 
 processes:
+  # Processes with the same group are listed together in the menu bar app.
   # Services keep running and are restarted when they fail.
   - name: http
+    group: web
     command: ["/usr/bin/python3", "-m", "http.server", "18080", "--bind", "127.0.0.1"]
     dir: /tmp
     probe_ports: [18080]
@@ -28,6 +30,7 @@ processes:
 
   # Runs again until the http process accepts requests.
   - name: wait-for-http
+    group: web
     type: oneshot
     restart_on_failure: true
     command: ["/bin/sh", "-c", "curl -fsS -o /dev/null http://127.0.0.1:18080/ && echo http is ready"]
