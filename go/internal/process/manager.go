@@ -138,6 +138,9 @@ func (m *Manager) statusFor(p *managedProcess) *proto.ProcessStatus {
 		Command: p.Command(),
 		Type:    new(proto.ProcessType_PROCESS_TYPE_SERVICE),
 	}
+	if group := p.Group(); group != "" {
+		ps.Group = &group
+	}
 	if !startedAt.IsZero() {
 		ps.StartedAt = timestamppb.New(startedAt)
 	}

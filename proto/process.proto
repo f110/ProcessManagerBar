@@ -52,6 +52,8 @@ message ProcessStatus {
   ProcessType type = 5;
   // When the oneshot process was last started. Unset if it has never run.
   google.protobuf.Timestamp last_run_at = 6;
+  // Unset if the process does not belong to any group.
+  string group = 7;
 }
 
 message RequestStatus {

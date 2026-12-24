@@ -94,6 +94,10 @@ func (p *managedProcess) Name() string {
 	return p.cfg.Name
 }
 
+func (p *managedProcess) Group() string {
+	return p.cfg.Group
+}
+
 func (p *managedProcess) Command() []string {
 	return p.cfg.Command
 }

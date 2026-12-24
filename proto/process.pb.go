@@ -316,6 +316,7 @@ type ProcessStatus struct {
 	xxx_hidden_Command     []string               `protobuf:"bytes,4,rep,name=command"`
 	xxx_hidden_Type        ProcessType            `protobuf:"varint,5,opt,name=type,enum=process.ProcessType"`
 	xxx_hidden_LastRunAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_run_at,json=lastRunAt"`
+	xxx_hidden_Group       *string                `protobuf:"bytes,7,opt,name=group"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -396,9 +397,19 @@ func (x *ProcessStatus) GetLastRunAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ProcessStatus) GetGroup() string {
+	if x != nil {
+		if x.xxx_hidden_Group != nil {
+			return *x.xxx_hidden_Group
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ProcessStatus) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *ProcessStatus) SetStartedAt(v *timestamppb.Timestamp) {
@@ -407,7 +418,7 @@ func (x *ProcessStatus) SetStartedAt(v *timestamppb.Timestamp) {
 
 func (x *ProcessStatus) SetState(v ProcessState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *ProcessStatus) SetCommand(v []string) {
@@ -416,11 +427,16 @@ func (x *ProcessStatus) SetCommand(v []string) {
 
 func (x *ProcessStatus) SetType(v ProcessType) {
 	x.xxx_hidden_Type = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *ProcessStatus) SetLastRunAt(v *timestamppb.Timestamp) {
 	x.xxx_hidden_LastRunAt = v
+}
+
+func (x *ProcessStatus) SetGroup(v string) {
+	x.xxx_hidden_Group = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *ProcessStatus) HasName() bool {
@@ -458,6 +474,13 @@ func (x *ProcessStatus) HasLastRunAt() bool {
 	return x.xxx_hidden_LastRunAt != nil
 }
 
+func (x *ProcessStatus) HasGroup() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *ProcessStatus) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -481,6 +504,11 @@ func (x *ProcessStatus) ClearLastRunAt() {
 	x.xxx_hidden_LastRunAt = nil
 }
 
+func (x *ProcessStatus) ClearGroup() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Group = nil
+}
+
 type ProcessStatus_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -491,6 +519,8 @@ type ProcessStatus_builder struct {
 	Type      *ProcessType
 	// When the oneshot process was last started. Unset if it has never run.
 	LastRunAt *timestamppb.Timestamp
+	// Unset if the process does not belong to any group.
+	Group *string
 }
 
 func (b0 ProcessStatus_builder) Build() *ProcessStatus {
@@ -498,20 +528,24 @@ func (b0 ProcessStatus_builder) Build() *ProcessStatus {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_StartedAt = b.StartedAt
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_State = *b.State
 	}
 	x.xxx_hidden_Command = b.Command
 	if b.Type != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Type = *b.Type
 	}
 	x.xxx_hidden_LastRunAt = b.LastRunAt
+	if b.Group != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Group = b.Group
+	}
 	return m0
 }
 
@@ -1858,7 +1892,7 @@ const file_proto_process_proto_rawDesc = "" +
 	"\acommand\x18\x02 \x03(\tR\acommand\x12\x10\n" +
 	"\x03dir\x18\x03 \x01(\tR\x03dir\x12\x19\n" +
 	"\blog_file\x18\x04 \x01(\tR\alogFile\x12\x14\n" +
-	"\x05watch\x18\x05 \x01(\bR\x05watch\"\x8b\x02\n" +
+	"\x05watch\x18\x05 \x01(\bR\x05watch\"\xa1\x02\n" +
 	"\rProcessStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x129\n" +
 	"\n" +
@@ -1866,7 +1900,8 @@ const file_proto_process_proto_rawDesc = "" +
 	"\x05state\x18\x03 \x01(\x0e2\x15.process.ProcessStateR\x05state\x12\x18\n" +
 	"\acommand\x18\x04 \x03(\tR\acommand\x12(\n" +
 	"\x04type\x18\x05 \x01(\x0e2\x14.process.ProcessTypeR\x04type\x12:\n" +
-	"\vlast_run_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tlastRunAt\"#\n" +
+	"\vlast_run_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tlastRunAt\x12\x14\n" +
+	"\x05group\x18\a \x01(\tR\x05group\"#\n" +
 	"\rRequestStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"F\n" +
 	"\x0eResponseStatus\x124\n" +

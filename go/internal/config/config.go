@@ -18,6 +18,7 @@ const (
 
 type ProcessConfig struct {
 	Name             string      `yaml:"name"`
+	Group            string      `yaml:"group,omitempty"`
 	Type             ProcessType `yaml:"type,omitempty"`
 	RestartOnFailure bool        `yaml:"restart_on_failure,omitempty"`
 	Command          []string    `yaml:"command"`

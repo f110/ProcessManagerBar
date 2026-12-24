@@ -194,6 +194,17 @@ func readOut(t *testing.T, dir string) string {
 	return string(data)
 }
 
+func TestStatusGroup(t *testing.T) {
+	cfg := oneshot("exit 0", false)
+	cfg.Group = "myapp"
+	if got := statusOf(t, newTestManager(t, cfg)).GetGroup(); got != "myapp" {
+		t.Errorf("Group = %q, want %q", got, "myapp")
+	}
+	if statusOf(t, newTestManager(t, oneshot("exit 0", false))).HasGroup() {
+		t.Error("Group must not be set when it is not configured")
+	}
+}
+
 func TestLastRunStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "last-run.json")
 	now := time.Now()

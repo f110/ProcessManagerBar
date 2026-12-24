@@ -221,6 +221,16 @@ public struct Process_ProcessStatus: Sendable {
   /// Clears the value of `lastRunAt`. Subsequent reads from it will return its default value.
   public mutating func clearLastRunAt() {self._lastRunAt = nil}
 
+  /// Unset if the process does not belong to any group.
+  public var group: String {
+    get {_group ?? String()}
+    set {_group = newValue}
+  }
+  /// Returns true if `group` has been explicitly set.
+  public var hasGroup: Bool {self._group != nil}
+  /// Clears the value of `group`. Subsequent reads from it will return its default value.
+  public mutating func clearGroup() {self._group = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -230,6 +240,7 @@ public struct Process_ProcessStatus: Sendable {
   fileprivate var _state: Process_ProcessState? = nil
   fileprivate var _type: Process_ProcessType? = nil
   fileprivate var _lastRunAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _group: String? = nil
 }
 
 public struct Process_RequestStatus: Sendable {
@@ -635,7 +646,7 @@ extension Process_Process: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
 
 extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProcessStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}started_at\0\u{1}state\0\u{1}command\0\u{1}type\0\u{3}last_run_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{3}started_at\0\u{1}state\0\u{1}command\0\u{1}type\0\u{3}last_run_at\0\u{1}group\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -649,6 +660,7 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 4: try { try decoder.decodeRepeatedStringField(value: &self.command) }()
       case 5: try { try decoder.decodeSingularEnumField(value: &self._type) }()
       case 6: try { try decoder.decodeSingularMessageField(value: &self._lastRunAt) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self._group) }()
       default: break
       }
     }
@@ -677,6 +689,9 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     try { if let v = self._lastRunAt {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
     } }()
+    try { if let v = self._group {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -687,6 +702,7 @@ extension Process_ProcessStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.command != rhs.command {return false}
     if lhs._type != rhs._type {return false}
     if lhs._lastRunAt != rhs._lastRunAt {return false}
+    if lhs._group != rhs._group {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
