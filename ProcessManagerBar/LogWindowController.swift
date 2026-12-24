@@ -5,7 +5,7 @@ final class LogWindowState: ObservableObject {
     @Published var selectedTab: String = "__app__"
 }
 
-class LogWindowController {
+class LogWindowController: NSObject, NSWindowDelegate {
     static let shared = LogWindowController()
 
     private var window: NSWindow?
@@ -17,6 +17,8 @@ class LogWindowController {
         if let tab = tab {
             state.selectedTab = tab
         }
+
+        NSApp.setActivationPolicy(.regular)
 
         if let window = window {
             window.makeKeyAndOrderFront(nil)
@@ -37,10 +39,15 @@ class LogWindowController {
         window.contentView = hostingView
         window.center()
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.setFrameAutosaveName("LogWindow")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
         self.window = window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
     }
 }
