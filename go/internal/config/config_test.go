@@ -39,6 +39,16 @@ func TestRead(t *testing.T) {
 		}
 	})
 
+	t.Run("EnvFile", func(t *testing.T) {
+		cfg, err := read(t, "processes:\n  - name: http\n    command: [\"true\"]\n    env_file: .env\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Processes[0].EnvFile; got != ".env" {
+			t.Errorf("EnvFile = %q, want %q", got, ".env")
+		}
+	})
+
 	t.Run("UnknownType", func(t *testing.T) {
 		if _, err := read(t, "processes:\n  - name: migrate\n    type: one-shot\n"); err == nil {
 			t.Error("expected an error for an unknown type")

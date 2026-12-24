@@ -13,6 +13,8 @@ processes:
     command: ["/bin/sh", "-c", "while true; do date; sleep 5; done"]
     dir: /tmp
     log_file: /tmp/process-manager-clock.log
+    # Variables from this dotenv file are merged into the inherited environment.
+    # env_file: /tmp/process-manager-clock.env
 
   # Oneshot processes run only when you start them.
   - name: hello

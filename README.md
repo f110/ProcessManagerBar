@@ -41,13 +41,15 @@ processes:
 | `command` | string[] | Yes | Command and arguments to execute |
 | `dir` | string | Yes | Working directory |
 | `log_file` | string | No | Log file path |
+| `env_file` | string | No | Path to a dotenv file (`KEY=VALUE` lines) whose variables are added to the process environment |
 | `watch` | bool | No | Auto-restart on file changes in `dir` (default: `false`) |
 | `probe_ports` | int[] | No | TCP ports on `127.0.0.1` to probe periodically for liveness. While set, the process enters the `starting` state on launch and transitions to `running` once **all** listed ports accept a connection. If any port stops responding, the state flips back to `starting`. |
 
 ### Notes
 
-- Leading `~` is expanded to the user's home directory in `dir`, `log_file`, and every `command` entry.
+- Leading `~` is expanded to the user's home directory in `dir`, `log_file`, `env_file`, and every `command` entry.
 - `command` array supports `$DIR` variable, which is replaced with the `dir` value.
+- `env_file` is a dotenv file with `KEY=VALUE` lines; blank lines and lines starting with `#` are ignored. Its variables are merged into the inherited environment, and values from the file win on conflict. `~` and `$DIR` are expanded, and a relative path is resolved against `dir`. Only the `process-manager` daemon applies `env_file`; the menu bar app ignores it when it spawns processes itself.
 - When `watch` is enabled, changes in the working directory trigger a process restart. The following directories are ignored: `.git`, `node_modules`, `vendor`, `.build`, `__pycache__`, `.svn`, `.hg`.
 
 ### Oneshot processes
@@ -76,6 +78,7 @@ processes:
   - name: api-server
     command: ["bazel", "run", "//cmd/server", "--", "--config", "$DIR/debug.conf", "--log-encoding", "json"]
     dir: /Users/me/project
+    env_file: .env
     watch: true
 
   - name: worker

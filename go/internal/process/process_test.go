@@ -125,6 +125,75 @@ func TestServiceRestartsOnFailure(t *testing.T) {
 	}
 }
 
+func TestEnvFile(t *testing.T) {
+	t.Run("AppliedAndOverridesParent", func(t *testing.T) {
+		t.Setenv("PM_TEST_INHERITED", "from_parent")
+		dir := t.TempDir()
+		env := "# comment\nPM_TEST_INHERITED=from_file\nPM_TEST_NEW=added\nPM_TEST_QUOTED=\"hello world\"\n"
+		if err := os.WriteFile(filepath.Join(dir, "dev.env"), []byte(env), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := oneshot(`printf '%s|%s|%s' "$PM_TEST_INHERITED" "$PM_TEST_NEW" "$PM_TEST_QUOTED" > out`, false)
+		cfg.Dir = dir
+		cfg.EnvFile = "dev.env"
+		m := newTestManager(t, cfg)
+		start(t, m)
+		waitState(t, m, proto.ProcessState_PROCESS_STATE_STOP)
+		if got := readOut(t, dir); got != "from_file|added|hello world" {
+			t.Errorf("out = %q", got)
+		}
+	})
+
+	t.Run("PathExpandsDir", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "dev.env"), []byte("PM_TEST_DIR=expanded\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := oneshot(`printf '%s' "$PM_TEST_DIR" > out`, false)
+		cfg.Dir = dir
+		cfg.EnvFile = "$DIR/dev.env"
+		m := newTestManager(t, cfg)
+		start(t, m)
+		waitState(t, m, proto.ProcessState_PROCESS_STATE_STOP)
+		if got := readOut(t, dir); got != "expanded" {
+			t.Errorf("out = %q", got)
+		}
+	})
+
+	t.Run("MissingFile", func(t *testing.T) {
+		cfg := oneshot("true", false)
+		cfg.Dir = t.TempDir()
+		cfg.EnvFile = "missing.env"
+		m := newTestManager(t, cfg)
+		if _, err := m.Start(context.Background(), startRequest()); err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+
+	t.Run("InvalidLine", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "dev.env"), []byte("NOT_A_PAIR\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := oneshot("true", false)
+		cfg.Dir = dir
+		cfg.EnvFile = "dev.env"
+		m := newTestManager(t, cfg)
+		if _, err := m.Start(context.Background(), startRequest()); err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+}
+
+func readOut(t *testing.T, dir string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
 func TestLastRunStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "last-run.json")
 	now := time.Now()

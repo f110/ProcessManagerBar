@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -157,7 +159,11 @@ func (p *managedProcess) execLocked() error {
 
 	cmd := exec.Command(resolved, args...)
 	cmd.Dir = expandedDir
-	cmd.Env = os.Environ()
+	env, err := buildEnv(p.cfg.EnvFile, expandedDir)
+	if err != nil {
+		return err
+	}
+	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	if p.cfg.LogFile != "" {
@@ -627,6 +633,80 @@ func expandTilde(path string) string {
 		return filepath.Join(home, path[2:])
 	}
 	return path
+}
+
+// buildEnv merges the current environment with the variables defined in
+// envFile. Variables from the file override inherited ones.
+func buildEnv(envFile, dir string) ([]string, error) {
+	env := make(map[string]string)
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	if envFile != "" {
+		absDir, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, fmt.Errorf("resolve dir: %w", err)
+		}
+		path := expandTilde(strings.ReplaceAll(envFile, "$DIR", absDir))
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(absDir, path)
+		}
+		vars, err := parseEnvFile(path)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(env, vars)
+	}
+	keys := make([]string, 0, len(env))
+	for k := range env {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = k + "=" + env[k]
+	}
+	return out, nil
+}
+
+func parseEnvFile(path string) (map[string]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read env file: %w", err)
+	}
+	vars := make(map[string]string)
+	i := 0
+	for line := range strings.SplitSeq(string(data), "\n") {
+		i++
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("%s:%d: expected KEY=VALUE", path, i)
+		}
+		key = strings.TrimSpace(key)
+		if key == "" {
+			return nil, fmt.Errorf("%s:%d: key is empty", path, i)
+		}
+		vars[key] = unquoteValue(strings.TrimSpace(value))
+	}
+	return vars, nil
+}
+
+func unquoteValue(value string) string {
+	if len(value) < 2 {
+		return value
+	}
+	first, last := value[0], value[len(value)-1]
+	if (first == '"' && last == '"') || (first == '\'' && last == '\'') {
+		return value[1 : len(value)-1]
+	}
+	return value
 }
 
 // logSink captures process stdout/stderr, writes it to an optional log file,

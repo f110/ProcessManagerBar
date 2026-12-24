@@ -23,6 +23,7 @@ type ProcessConfig struct {
 	Command          []string    `yaml:"command"`
 	Dir              string      `yaml:"dir"`
 	LogFile          string      `yaml:"log_file,omitempty"`
+	EnvFile          string      `yaml:"env_file,omitempty"`
 	Watch            bool        `yaml:"watch,omitempty"`
 	ProbePorts       []int       `yaml:"probe_ports,omitempty"`
 }
