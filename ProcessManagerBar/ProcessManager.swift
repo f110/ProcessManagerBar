@@ -704,6 +704,8 @@ class ProcessSupervisor: ObservableObject {
     }
 
     @Published private(set) var isRemoteMode: Bool = false
+    /// Whether the configuration file is the one for the daemon. A file without processes only has the address to connect to.
+    @Published private(set) var hasDaemonConfiguration: Bool = false
 
     private let defaults: UserDefaults
     private var cancellables = Set<AnyCancellable>()
@@ -735,6 +737,7 @@ class ProcessSupervisor: ObservableObject {
             AppLogger.shared.maxLogLines = maxLogLines
 
             if let server = config.server, !server.isEmpty {
+                hasDaemonConfiguration = !(config.processes ?? []).isEmpty
                 if #available(macOS 15.0, *) {
                     loadRemoteConfiguration(server: server, maxLogLines: maxLogLines)
                 } else {
@@ -745,6 +748,7 @@ class ProcessSupervisor: ObservableObject {
 
             // Local mode: tear down any prior remote state.
             tearDownRemote()
+            hasDaemonConfiguration = false
 
             links = config.links ?? []
 

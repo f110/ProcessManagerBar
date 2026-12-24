@@ -133,6 +133,14 @@ server: tcp://127.0.0.1:9000
 
 `unix:///path/to/sock` is also accepted. Server mode in the menu bar app requires macOS 15.0 or later.
 
+### Registering the daemon from the menu bar app
+
+When the YAML loaded by the app has both `server` and `processes`, the menu shows "登録". It registers the bundled `process-manager` to launchd with that file, so the daemon starts immediately and at every login, and keeps running after the app quits. "解除" stops the daemon and removes the registration.
+
+- The job is `~/Library/LaunchAgents/dev.f110.process-manager.plist`, the same one as `pmctl load` writes by default.
+- The path of the configuration file and `PATH` of the login shell are saved at registration. Unregister and register again after changing them or moving the app.
+- Stop the daemon started by hand before registering because both listen on the same address.
+
 ### pmctl
 
 `pmctl` is a command-line client for the daemon.

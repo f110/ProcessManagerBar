@@ -19,6 +19,23 @@ class ProcessSupervisorTest: XCTestCase {
         XCTAssertTrue(service.started)
         XCTAssertFalse(oneshots.contains { $0.started })
     }
+
+    func testHasDaemonConfiguration() throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yaml")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let supervisor = ProcessSupervisor(defaults: defaults)
+        let server = "server: unix:///tmp/\(UUID().uuidString).sock\n"
+        let processes = "processes: [{name: hello, type: oneshot, command: [\"true\"], dir: /tmp}]\n"
+
+        for (yaml, expected) in [(server + processes, true), (server, false), (server + "processes: []\n", false), (processes, false)] {
+            try yaml.write(to: file, atomically: true, encoding: .utf8)
+            supervisor.configFileURL = file
+            XCTAssertEqual(supervisor.hasDaemonConfiguration, expected, yaml)
+        }
+    }
 }
 
 private final class RecordingProcess: ManagedProcess {

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @ObservedObject var supervisor: ProcessSupervisor
+    @ObservedObject var launchAgent: LaunchAgent
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,7 +27,11 @@ struct ContentView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            
+
+            if launchAgent.isRegistered || supervisor.hasDaemonConfiguration {
+                LaunchAgentRowView(supervisor: supervisor, launchAgent: launchAgent)
+            }
+
             Divider()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
@@ -151,6 +156,71 @@ struct ContentView: View {
         if panel.runModal() == .OK, let url = panel.url {
             supervisor.configFileURL = url
         }
+    }
+}
+
+/// Registers the bundled daemon to launchd with the selected configuration file.
+struct LaunchAgentRowView: View {
+    @ObservedObject var supervisor: ProcessSupervisor
+    @ObservedObject var launchAgent: LaunchAgent
+    @State private var isUpdating = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(launchAgent.isRegistered ? "デーモン登録済み" : "デーモン未登録")
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                Spacer()
+                if isUpdating {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Button(launchAgent.isRegistered ? "解除" : "登録") {
+                    update()
+                }
+                .controlSize(.small)
+                .disabled(isUpdating)
+                .help(launchAgent.isRegistered ? "デーモンを停止し、launchdから解除" : "デーモンをlaunchdに登録し、ログイン時にも起動")
+            }
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 11))
+                    .foregroundColor(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+    }
+
+    private func update() {
+        isUpdating = true
+        errorMessage = nil
+        Task {
+            do {
+                if launchAgent.isRegistered {
+                    try await launchAgent.unregister()
+                } else {
+                    try await register()
+                }
+                supervisor.loadConfiguration()
+            } catch {
+                errorMessage = error.localizedDescription
+                AppLogger.shared.log("failed to update the launch agent: \(error.localizedDescription)")
+            }
+            isUpdating = false
+        }
+    }
+
+    private func register() async throws {
+        guard let config = supervisor.configFileURL else { return }
+        guard let binary = Bundle.main.url(forAuxiliaryExecutable: "process-manager") else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "process-managerがアプリに含まれていません"])
+        }
+        let path = ShellEnvironment.shared.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        try await launchAgent.register(binary: binary, config: config, path: path)
     }
 }
 

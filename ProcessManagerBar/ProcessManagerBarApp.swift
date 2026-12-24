@@ -4,6 +4,7 @@ import AppKit
 @main
 struct ProcessManagerBarApp: App {
     @StateObject private var supervisor = ProcessSupervisor()
+    @StateObject private var launchAgent = LaunchAgent()
 
     init() {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -11,7 +12,7 @@ struct ProcessManagerBarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            ContentView(supervisor: supervisor)
+            ContentView(supervisor: supervisor, launchAgent: launchAgent)
         } label: {
             menuBarImage
         }
