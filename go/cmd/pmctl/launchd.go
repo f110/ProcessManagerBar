@@ -90,7 +90,7 @@ func newLaunchdPlistCmd() *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&label, "label", defaultLaunchdLabel, "launchd job label")
-	c.Flags().StringVar(&binary, "binary", "", "path to the process-manager binary (default: look up process-manager in PATH)")
+	c.Flags().StringVar(&binary, "binary", "", "path to the process-manager binary (default: the one next to pmctl, or in PATH)")
 	c.Flags().StringVar(&confFile, "conf", "", "path to the process-manager configuration file (required)")
 	c.Flags().StringVar(&listen, "listen", "", "listen address passed to the daemon (omit to use the daemon's default)")
 	c.Flags().StringVarP(&output, "output", "o", "", "output path (default: ~/Library/LaunchAgents/<label>.plist; \"-\" writes to stdout)")
@@ -111,9 +111,26 @@ func resolveProcessManagerBinary(explicit string) (string, error) {
 		}
 		return abs, nil
 	}
+	executable, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("locate pmctl: %w", err)
+	}
+	return lookupProcessManager(executable)
+}
+
+// lookupProcessManager returns the path of process-manager in the same directory as the executable of pmctl.
+// If it is not there, process-manager is looked up in PATH.
+func lookupProcessManager(executable string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(executable)
+	if err != nil {
+		return "", fmt.Errorf("resolve %s: %w", executable, err)
+	}
+	if p, err := exec.LookPath(filepath.Join(filepath.Dir(resolved), "process-manager")); err == nil {
+		return p, nil
+	}
 	p, err := exec.LookPath("process-manager")
 	if err != nil {
-		return "", fmt.Errorf("process-manager not found in PATH; specify --binary")
+		return "", fmt.Errorf("process-manager not found next to pmctl or in PATH; specify --binary")
 	}
 	return filepath.Abs(p)
 }
