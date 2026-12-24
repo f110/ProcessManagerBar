@@ -28,7 +28,7 @@ struct ContentView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
 
-            if launchAgent.isRegistered || supervisor.hasDaemonConfiguration {
+            if launchAgent.isRegistered || supervisor.configFileURL != nil {
                 LaunchAgentRowView(supervisor: supervisor, launchAgent: launchAgent)
             }
 
@@ -38,7 +38,7 @@ struct ContentView: View {
 
             // Process list
             if supervisor.processes.isEmpty {
-                Text("プロセスなし")
+                Text(supervisor.isConnected ? "プロセスなし" : "デーモンに接続していません")
                     .font(.system(size: 13))
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity)
@@ -101,17 +101,6 @@ struct ContentView: View {
                     .controlSize(.small)
                 }
 
-                if !supervisor.isRemoteMode {
-                    Button {
-                        supervisor.loadConfiguration()
-                    } label: {
-                        Text("再読み込み")
-                            .font(.system(size: 12))
-                    }
-                    .keyboardShortcut("l", modifiers: [.command])
-                    .controlSize(.small)
-                }
-
                 Button {
                     LogWindowController.shared.show(supervisor: supervisor)
                 } label: {
@@ -123,7 +112,6 @@ struct ContentView: View {
                 Spacer()
 
                 Button {
-                    supervisor.stopAll()
                     NSApplication.shared.terminate(nil)
                 } label: {
                     Text("終了")
@@ -205,7 +193,6 @@ struct LaunchAgentRowView: View {
                 } else {
                     try await register()
                 }
-                supervisor.loadConfiguration()
             } catch {
                 errorMessage = error.localizedDescription
                 AppLogger.shared.log("failed to update the launch agent: \(error.localizedDescription)")
@@ -319,7 +306,7 @@ struct ProcessRowView: View {
     private var lastRunLabel: Text {
         let lastRun = lastRunText.foregroundColor(.secondary)
         switch process.state {
-        case .failed, .error:
+        case .failed:
             return Text("失敗").foregroundColor(.red) + Text("・").foregroundColor(.secondary) + lastRun
         case .running, .needsRestart, .starting:
             return Text("実行中・").foregroundColor(.secondary) + lastRun
@@ -338,7 +325,7 @@ struct ProcessRowView: View {
     private var isRunning: Bool {
         switch process.state {
         case .running, .needsRestart, .starting: return true
-        case .stopped, .failed, .error: return false
+        case .stopped, .failed: return false
         }
     }
 
@@ -349,7 +336,6 @@ struct ProcessRowView: View {
         case .running: return "実行中"
         case .needsRestart: return "要再起動"
         case .failed: return "失敗"
-        case .error(let msg): return msg
         }
     }
 }
@@ -382,7 +368,6 @@ extension ProcessState {
         case .running: return .green
         case .needsRestart: return .yellow
         case .failed: return .red
-        case .error: return .orange
         }
     }
 }

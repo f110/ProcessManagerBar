@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 880 534" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 880 268" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">ProcessManagerBar architecture</title>
-  <desc id="desc">In local mode the menu bar app reads process.yaml and runs the processes itself. In server mode the process-manager daemon reads process.yaml and runs the processes, and two frontends, the menu bar app and pmctl, each control it over gRPC.</desc>
+  <desc id="desc">The process-manager daemon reads process.yaml and runs the processes. Two frontends, the menu bar app and pmctl, each control it with gRPC over a unix domain socket.</desc>
   <style>
     .canvas { fill: #f3f5f8; }
     .node { fill: #ffffff; stroke: #d3d9e2; }
     .owner { fill: #ffffff; stroke: #3b6fe0; stroke-width: 2; }
     .group { fill: #e6eaf0; }
-    .divider { stroke: #d3d9e2; }
     .edge { fill: none; stroke: #7c8797; stroke-width: 1.75; }
     .head { fill: #7c8797; }
     .grpc { fill: #3b6fe0; }
     .grpc-text { font-size: 13px; font-weight: 600; fill: #ffffff; }
-    .mode { font-size: 18px; font-weight: 600; fill: #18202c; }
     .role { font-size: 13px; font-weight: 600; fill: #566171; }
     .name { font-size: 15px; font-weight: 600; fill: #18202c; }
     .text { font-size: 13px; fill: #566171; }
@@ -24,12 +22,11 @@
       .node { fill: #222831; stroke: #3b4452; }
       .owner { fill: #222831; stroke: #7ea6ff; }
       .group { fill: #1e242d; }
-      .divider { stroke: #343c49; }
       .edge { stroke: #8b97a8; }
       .head { fill: #8b97a8; }
       .grpc { fill: #7ea6ff; }
       .grpc-text { fill: #10151d; }
-      .mode, .name { fill: #eef1f6; }
+      .name { fill: #eef1f6; }
       .text, .role { fill: #a9b4c3; }
       .icon { stroke: #a9b4c3; }
       .running { fill: #4cc76c; }
@@ -55,22 +52,9 @@
     </g>
   </defs>
 
-  <rect class="canvas" width="880" height="534" rx="16"/>
+  <rect class="canvas" width="880" height="268" rx="16"/>
 
-  <text class="mode" x="32" y="44">Local mode</text>
-  <text class="text" x="32" y="66">The menu bar app runs the processes itself.</text>
-  <rect class="owner" x="32" y="86" width="236" height="100" rx="10"/>
-  <text class="name" x="52" y="115">ProcessManagerBar.app</text>
-  <text class="text" x="52" y="135">Menu bar app</text>
-  <use xlink:href="#config" x="52" y="152"/>
-  <path class="edge" d="M268 136 H626" marker-end="url(#arrow)"/>
-  <text class="text" x="447" y="126" text-anchor="middle">start, stop, restart</text>
-  <use xlink:href="#processes" x="628" y="86"/>
-
-  <path class="divider" d="M32 218 H848"/>
-
-  <text class="mode" x="32" y="256">Server mode</text>
-  <text class="text" x="32" y="278">One daemon runs the processes. The menu bar app and pmctl are two frontends that control it.</text>
+  <g transform="translate(0 -266)">
   <rect class="group" x="32" y="298" width="252" height="204" rx="14"/>
   <text class="role" x="48" y="323">Frontends</text>
   <rect class="node" x="48" y="336" width="220" height="66" rx="10"/>
@@ -92,4 +76,5 @@
   <use xlink:href="#config" x="406" y="433"/>
   <path class="edge" d="M560 411 H626" marker-end="url(#arrow)"/>
   <use xlink:href="#processes" x="628" y="361"/>
+  </g>
 </svg>

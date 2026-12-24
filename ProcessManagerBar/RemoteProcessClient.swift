@@ -29,46 +29,22 @@ extension RemoteProcessStatus {
     }
 }
 
-@available(macOS 15.0, *)
 final class RemoteProcessClient {
     private let grpcClient: GRPCClient<HTTP2ClientTransport.Posix>?
     private let processClient: Process_ProcessManager.Client<HTTP2ClientTransport.Posix>?
 
-    init(server: String) {
-        if let transport = Self.makeTransport(server: server) {
-            let g = GRPCClient(transport: transport)
-            self.grpcClient = g
-            self.processClient = Process_ProcessManager.Client(wrapping: g)
-        } else {
-            self.grpcClient = nil
-            self.processClient = nil
-        }
-    }
+    /// The daemon has the same path in go/internal/socket.
+    static let defaultSocketPath = URL.applicationSupportDirectory.appendingPathComponent("ProcessManagerBar/process-manager.sock").path
 
-    private static func makeTransport(server: String) -> HTTP2ClientTransport.Posix? {
-        do {
-            if server.hasPrefix("unix://") {
-                let path = String(server.dropFirst("unix://".count))
-                return try HTTP2ClientTransport.Posix(
-                    target: .unixDomainSocket(path: path),
-                    transportSecurity: .plaintext
-                )
-            }
-            let stripped: String
-            if server.hasPrefix("tcp://") {
-                stripped = String(server.dropFirst("tcp://".count))
-            } else {
-                stripped = server
-            }
-            let parts = stripped.split(separator: ":", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let port = Int(parts[1]) else { return nil }
-            return try HTTP2ClientTransport.Posix(
-                target: .dns(host: parts[0], port: port),
-                transportSecurity: .plaintext
-            )
-        } catch {
-            return nil
-        }
+    init(socketPath: String) {
+        let transport = try? HTTP2ClientTransport.Posix(
+            target: .unixDomainSocket(path: socketPath),
+            transportSecurity: .plaintext,
+            // The default is up to two minutes, which is too long to find the daemon started after the app.
+            config: .defaults { $0.backoff.max = .seconds(2) }
+        )
+        grpcClient = transport.map { GRPCClient(transport: $0) }
+        processClient = grpcClient.map { Process_ProcessManager.Client(wrapping: $0) }
     }
 
     func run() async {
@@ -78,16 +54,6 @@ final class RemoteProcessClient {
         } catch {
             AppLogger.shared.log("gRPC connection error: \(error)")
         }
-    }
-
-    func shutdown() async {
-        grpcClient?.beginGracefulShutdown()
-    }
-
-    func fetchStatus() async throws -> [RemoteProcessStatus] {
-        guard let p = processClient else { return [] }
-        let response = try await p.status(Process_RequestStatus())
-        return response.processes.map(RemoteProcessStatus.init)
     }
 
     func start(name: String) async throws {
@@ -117,13 +83,13 @@ final class RemoteProcessClient {
         return response.links.map { LinkConfig(name: $0.name, url: $0.url) }
     }
 
-    func streamStatus(_ handler: @Sendable @escaping ([RemoteProcessStatus]) -> Void) async {
+    func streamStatus(_ handler: @Sendable @escaping ([RemoteProcessStatus]) async -> Void) async {
         guard let p = processClient else { return }
         let req = Process_RequestWatchStatus()
         do {
             try await p.watchStatus(req) { response in
                 for try await message in response.messages {
-                    handler(message.processes.map(RemoteProcessStatus.init))
+                    await handler(message.processes.map(RemoteProcessStatus.init))
                 }
             }
         } catch {
