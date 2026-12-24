@@ -16,10 +16,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"go.f110.dev/ProcessManagerBar/go/internal/socket"
 	"go.f110.dev/ProcessManagerBar/proto"
 )
-
-const defaultServer = "tcp://127.0.0.1:9000"
 
 func main() {
 	if err := newRootCmd().Execute(); err != nil {
@@ -29,24 +28,22 @@ func main() {
 }
 
 func newRootCmd() *cobra.Command {
-	var server string
 	root := &cobra.Command{
 		Use:           "pmctl",
 		Short:         "Client for the process-manager daemon",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVar(&server, "server", defaultServer, "server address (tcp://host:port or unix:///path/to/sock)")
 
-	root.AddCommand(newStatusCmd(&server))
-	root.AddCommand(newRestartCmd(&server))
-	root.AddCommand(newLogsCmd(&server))
-	root.AddCommand(newReloadCmd(&server))
+	root.AddCommand(newStatusCmd())
+	root.AddCommand(newRestartCmd())
+	root.AddCommand(newLogsCmd())
+	root.AddCommand(newReloadCmd())
 	root.AddCommand(newLaunchdPlistCmd())
 	return root
 }
 
-func newStatusCmd(server *string) *cobra.Command {
+func newStatusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status [name]",
 		Short: "Show process status",
@@ -58,12 +55,12 @@ func newStatusCmd(server *string) *cobra.Command {
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 			defer cancel()
-			return runStatus(ctx, *server, name, cmd.OutOrStdout())
+			return runStatus(ctx, name, cmd.OutOrStdout())
 		},
 	}
 }
 
-func newRestartCmd(server *string) *cobra.Command {
+func newRestartCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "restart <name>",
 		Short: "Restart a process",
@@ -71,12 +68,12 @@ func newRestartCmd(server *string) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
-			return runRestart(ctx, *server, args[0], cmd.OutOrStdout())
+			return runRestart(ctx, args[0], cmd.OutOrStdout())
 		},
 	}
 }
 
-func newLogsCmd(server *string) *cobra.Command {
+func newLogsCmd() *cobra.Command {
 	var follow bool
 	c := &cobra.Command{
 		Use:   "logs [name]",
@@ -90,18 +87,18 @@ func newLogsCmd(server *string) *cobra.Command {
 			if follow {
 				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 				defer stop()
-				return runLogsFollow(ctx, *server, name, cmd.OutOrStdout())
+				return runLogsFollow(ctx, name, cmd.OutOrStdout())
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 			defer cancel()
-			return runLogs(ctx, *server, name, cmd.OutOrStdout())
+			return runLogs(ctx, name, cmd.OutOrStdout())
 		},
 	}
 	c.Flags().BoolVarP(&follow, "follow", "f", false, "follow log output (tail -f)")
 	return c
 }
 
-func newReloadCmd(server *string) *cobra.Command {
+func newReloadCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "reload",
 		Short: "Reload the configuration file",
@@ -109,13 +106,13 @@ func newReloadCmd(server *string) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
 			defer cancel()
-			return runReload(ctx, *server, cmd.OutOrStdout())
+			return runReload(ctx, cmd.OutOrStdout())
 		},
 	}
 }
 
-func runStatus(ctx context.Context, server, name string, out io.Writer) error {
-	conn, err := dial(server)
+func runStatus(ctx context.Context, name string, out io.Writer) error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -147,8 +144,8 @@ func runStatus(ctx context.Context, server, name string, out io.Writer) error {
 	return tw.Flush()
 }
 
-func runReload(ctx context.Context, server string, out io.Writer) error {
-	conn, err := dial(server)
+func runReload(ctx context.Context, out io.Writer) error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -174,8 +171,8 @@ func printReloadGroup(out io.Writer, label string, names []string) {
 	fmt.Fprintf(out, "%s: %s\n", label, strings.Join(names, ", "))
 }
 
-func runRestart(ctx context.Context, server, name string, out io.Writer) error {
-	conn, err := dial(server)
+func runRestart(ctx context.Context, name string, out io.Writer) error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -190,8 +187,8 @@ func runRestart(ctx context.Context, server, name string, out io.Writer) error {
 	return nil
 }
 
-func runLogs(ctx context.Context, server, name string, out io.Writer) error {
-	conn, err := dial(server)
+func runLogs(ctx context.Context, name string, out io.Writer) error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -206,8 +203,8 @@ func runLogs(ctx context.Context, server, name string, out io.Writer) error {
 	return err
 }
 
-func runLogsFollow(ctx context.Context, server, name string, out io.Writer) error {
-	conn, err := dial(server)
+func runLogsFollow(ctx context.Context, name string, out io.Writer) error {
+	conn, err := dial()
 	if err != nil {
 		return err
 	}
@@ -259,19 +256,10 @@ func formatState(s proto.ProcessState) string {
 	}
 }
 
-func dial(server string) (*grpc.ClientConn, error) {
-	scheme, target, ok := strings.Cut(server, "://")
-	if !ok {
-		return nil, fmt.Errorf("invalid server address: %s", server)
+func dial() (*grpc.ClientConn, error) {
+	path, err := socket.Path()
+	if err != nil {
+		return nil, err
 	}
-	var endpoint string
-	switch scheme {
-	case "tcp", "tcp4", "tcp6":
-		endpoint = "passthrough:///" + target
-	case "unix":
-		endpoint = "unix://" + target
-	default:
-		return nil, fmt.Errorf("unsupported scheme: %s", scheme)
-	}
-	return grpc.NewClient(endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	return grpc.NewClient("unix:"+path, grpc.WithTransportCredentials(insecure.NewCredentials()))
 }

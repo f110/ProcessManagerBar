@@ -36,7 +36,6 @@ type Link struct {
 type Configuration struct {
 	Processes   []ProcessConfig `yaml:"processes"`
 	MaxLogLines int             `yaml:"max_log_lines,omitempty"`
-	Server      string          `yaml:"server,omitempty"`
 	Links       []Link          `yaml:"links,omitempty"`
 }
 

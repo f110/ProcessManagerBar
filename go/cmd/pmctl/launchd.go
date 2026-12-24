@@ -20,7 +20,6 @@ func newLaunchdPlistCmd() *cobra.Command {
 		label     string
 		binary    string
 		confFile  string
-		listen    string
 		output    string
 		stdoutLog string
 		stderrLog string
@@ -43,14 +42,9 @@ func newLaunchdPlistCmd() *cobra.Command {
 				return err
 			}
 
-			args := []string{absBin, "--conf", absConf}
-			if listen != "" {
-				args = append(args, "--listen", listen)
-			}
-
 			opts := plistOptions{
 				Label:             label,
-				ProgramArguments:  args,
+				ProgramArguments:  []string{absBin, "--conf", absConf},
 				StandardOutPath:   stdoutLog,
 				StandardErrorPath: stderrLog,
 			}
@@ -92,7 +86,6 @@ func newLaunchdPlistCmd() *cobra.Command {
 	c.Flags().StringVar(&label, "label", defaultLaunchdLabel, "launchd job label")
 	c.Flags().StringVar(&binary, "binary", "", "path to the process-manager binary (default: the one next to pmctl, or in PATH)")
 	c.Flags().StringVar(&confFile, "conf", "", "path to the process-manager configuration file (required)")
-	c.Flags().StringVar(&listen, "listen", "", "listen address passed to the daemon (omit to use the daemon's default)")
 	c.Flags().StringVarP(&output, "output", "o", "", "output path (default: ~/Library/LaunchAgents/<label>.plist; \"-\" writes to stdout)")
 	c.Flags().StringVar(&stdoutLog, "stdout-log", "", "value for StandardOutPath in the plist")
 	c.Flags().StringVar(&stderrLog, "stderr-log", "", "value for StandardErrorPath in the plist")

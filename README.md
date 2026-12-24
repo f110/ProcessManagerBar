@@ -115,13 +115,14 @@ In server mode, the `process-manager` daemon owns the processes and exposes a gR
 ### Running the daemon
 
 ```sh
-process-manager --conf process.yaml --listen tcp://127.0.0.1:9000
+process-manager --conf process.yaml
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--conf` | (required) | Path to the YAML configuration file |
-| `--listen` | `tcp://127.0.0.1:9000` | Listen address (`tcp://host:port` or `unix:///path/to/sock`). When omitted, the `server` field in the config file is used if set. |
+
+The daemon listens on the unix domain socket `~/Library/Application Support/ProcessManagerBar/process-manager.sock`. The path is fixed, so only one daemon runs per user.
 
 ### Connecting from the menu bar app
 
@@ -154,8 +155,6 @@ pmctl logs <name> -f         # follow logs (tail -f)
 pmctl logs                   # print process-manager's own log
 pmctl reload                 # reload the configuration file
 ```
-
-Use `--server <addr>` to point at a non-default endpoint (defaults to `tcp://127.0.0.1:9000`).
 
 #### `reload`
 
