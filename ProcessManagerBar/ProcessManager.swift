@@ -204,6 +204,27 @@ class ShellEnvironment {
 
 // MARK: - Process Supervisor
 
+struct ProcessSection: Identifiable {
+    enum Kind: Hashable {
+        case group(String)
+        case services
+        case oneshots
+
+        init(config: ProcessConfig) {
+            if let group = config.group, !group.isEmpty {
+                self = .group(group)
+            } else {
+                self = config.isOneshot ? .oneshots : .services
+            }
+        }
+    }
+
+    let kind: Kind
+    let processes: [ManagedProcess]
+
+    var id: Kind { kind }
+}
+
 class ProcessSupervisor: ObservableObject {
     @Published var processes: [ManagedProcess] = []
     @Published var links: [LinkConfig] = []
@@ -220,8 +241,16 @@ class ProcessSupervisor: ObservableObject {
         processes.filter { !$0.config.isOneshot }
     }
 
-    var oneshots: [ManagedProcess] {
-        processes.filter { $0.config.isOneshot }
+    /// Groups in the order of the first appearance, followed by the processes without a group.
+    var sections: [ProcessSection] {
+        let byKind = Dictionary(grouping: processes) { ProcessSection.Kind(config: $0.config) }
+        var groups: [ProcessSection.Kind] = []
+        for case .group(let name) in processes.map({ ProcessSection.Kind(config: $0.config) }) where !groups.contains(.group(name)) {
+            groups.append(.group(name))
+        }
+        return (groups + [.services, .oneshots]).compactMap { kind in
+            byKind[kind].map { ProcessSection(kind: kind, processes: $0) }
+        }
     }
 
     var hasProcessesNeedingRestart: Bool {
@@ -339,10 +368,11 @@ class ProcessSupervisor: ObservableObject {
         var next: [ManagedProcess] = []
         for status in statuses {
             let proc: RemoteManagedProcess
-            if let existing = byName[status.name], existing.config.command == status.command, existing.config.type == status.type {
+            if let existing = byName[status.name], existing.config.group == status.group,
+               existing.config.command == status.command, existing.config.type == status.type {
                 proc = existing
             } else {
-                proc = RemoteManagedProcess(config: ProcessConfig(name: status.name, type: status.type, command: status.command), client: client)
+                proc = RemoteManagedProcess(config: ProcessConfig(name: status.name, group: status.group, type: status.type, command: status.command), client: client)
             }
             byName.removeValue(forKey: status.name)
             proc.maxLogLines = maxLogLines

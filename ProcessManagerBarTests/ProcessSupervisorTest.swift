@@ -29,11 +29,25 @@ class ProcessSupervisorTest: XCTestCase {
         supervisor.processes = [service] + oneshots
 
         XCTAssertEqual(supervisor.services.map(\.id), ["http"])
-        XCTAssertEqual(supervisor.oneshots.map(\.id), ["migrate", "seed"])
+        XCTAssertEqual(supervisor.sections.map { $0.processes.map(\.id) }, [["http"], ["migrate", "seed"]])
         XCTAssertFalse(supervisor.multipleStoppedProcesses)
         supervisor.startAll()
         XCTAssertTrue(service.started)
         XCTAssertFalse(oneshots.contains { $0.started })
+    }
+
+    func testSections() {
+        let supervisor = ProcessSupervisor(defaults: defaults, socketPath: socketPath)
+        supervisor.processes = [
+            ProcessConfig(name: "db", type: .service, command: []),
+            ProcessConfig(name: "http", group: "myapp", type: .service, command: []),
+            ProcessConfig(name: "seed", type: .oneshot, command: []),
+            ProcessConfig(name: "docs", group: "tools", type: .service, command: []),
+            ProcessConfig(name: "migrate", group: "myapp", type: .oneshot, command: []),
+        ].map(ManagedProcess.init)
+
+        XCTAssertEqual(supervisor.sections.map(\.kind), [.group("myapp"), .group("tools"), .services, .oneshots])
+        XCTAssertEqual(supervisor.sections.map { $0.processes.map(\.id) }, [["http", "migrate"], ["docs"], ["db"], ["seed"]])
     }
 
     func testFollowsDaemonWithoutConfigurationFile() async throws {

@@ -6,6 +6,7 @@ import SwiftProtobuf
 
 struct RemoteProcessStatus {
     let name: String
+    let group: String?
     let state: ProcessState
     let command: [String]
     let type: ProcessType
@@ -15,6 +16,7 @@ struct RemoteProcessStatus {
 extension RemoteProcessStatus {
     init(_ status: Process_ProcessStatus) {
         name = status.name
+        group = status.hasGroup ? status.group : nil
         command = status.command
         type = status.type == .oneshot ? .oneshot : .service
         lastRunAt = status.hasLastRunAt ? status.lastRunAt.date : nil

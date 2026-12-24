@@ -29,7 +29,7 @@ struct LogWindowView: View {
         var tabs: [PaletteTab] = [
             PaletteTab(id: appTabId, title: "App", isAppTab: true, isOneshot: false, state: nil)
         ]
-        for proc in supervisor.services + supervisor.oneshots {
+        for proc in supervisor.sections.flatMap(\.processes) {
             tabs.append(PaletteTab(id: proc.id, title: proc.config.name, isAppTab: false, isOneshot: proc.config.isOneshot, state: proc.state))
         }
         return tabs
@@ -128,7 +128,7 @@ struct LogWindowView: View {
                         }
                         .buttonStyle(.plain)
 
-                        ForEach(supervisor.services + supervisor.oneshots) { proc in
+                        ForEach(supervisor.sections.flatMap(\.processes)) { proc in
                             TabButton(
                                 title: proc.config.name,
                                 state: proc.state,

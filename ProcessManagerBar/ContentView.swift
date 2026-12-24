@@ -45,15 +45,11 @@ struct ContentView: View {
                     .padding(.vertical, 24)
             } else {
                 VStack(spacing: 2) {
-                    if !supervisor.services.isEmpty {
-                        if !supervisor.oneshots.isEmpty {
-                            SectionHeaderView(title: "常時起動")
+                    ForEach(supervisor.sections) { section in
+                        if let title = title(of: section) {
+                            SectionHeaderView(title: title)
                         }
-                        processRows(supervisor.services)
-                    }
-                    if !supervisor.oneshots.isEmpty {
-                        SectionHeaderView(title: "ワンショット")
-                        processRows(supervisor.oneshots)
+                        processRows(section.processes)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -125,6 +121,14 @@ struct ContentView: View {
             .padding(.bottom, 12)
         }
         .frame(width: 340)
+    }
+
+    private func title(of section: ProcessSection) -> String? {
+        switch section.kind {
+        case .group(let name): return name
+        case .services: return supervisor.sections.count > 1 ? "常時起動" : nil
+        case .oneshots: return "ワンショット"
+        }
     }
 
     private func processRows(_ processes: [ManagedProcess]) -> some View {

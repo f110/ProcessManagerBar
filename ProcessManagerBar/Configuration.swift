@@ -8,6 +8,7 @@ enum ProcessType {
 
 struct ProcessConfig {
     var name: String
+    var group: String?
     var type: ProcessType
     var command: [String]
 
