@@ -34,4 +34,4 @@ APPICONSET = ProcessManagerBar/Assets.xcassets/AppIcon.appiconset
 icon: $(foreach size,16 32 64 128 256 512 1024,$(APPICONSET)/icon_$(size).png)
 
 $(APPICONSET)/icon_%.png: assets/AppIcon.svg
-	rsvg-convert -w $* -h $* $< -o $@
+	tmp=$$(mktemp -d) && qlmanage -t -s $* -o $$tmp $< >/dev/null && mv $$tmp/AppIcon.svg.png $@ && rm -rf $$tmp
