@@ -12,6 +12,8 @@
 		34A900022F40000000000002 /* GRPCCore in Frameworks */ = {isa = PBXBuildFile; productRef = 34A800022F40000000000002 /* GRPCCore */; };
 		34A900032F40000000000003 /* GRPCNIOTransportHTTP2 in Frameworks */ = {isa = PBXBuildFile; productRef = 34A800032F40000000000003 /* GRPCNIOTransportHTTP2 */; };
 		34A900042F40000000000004 /* GRPCProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = 34A800042F40000000000004 /* GRPCProtobuf */; };
+		34B900012F50000000000001 /* process-manager in Embed Executables */ = {isa = PBXBuildFile; fileRef = 34B800012F50000000000001 /* process-manager */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		34B900022F50000000000002 /* pmctl in Embed Executables */ = {isa = PBXBuildFile; fileRef = 34B800022F50000000000002 /* pmctl */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,10 +33,27 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		34BA00012F50000000000001 /* Embed Executables */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				34B900012F50000000000001 /* process-manager in Embed Executables */,
+				34B900022F50000000000002 /* pmctl in Embed Executables */,
+			);
+			name = "Embed Executables";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		3414B5BA2F35FDBF00D1B2ED /* ProcessManagerBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ProcessManagerBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3414B5CB2F35FDC100D1B2ED /* ProcessManagerBarTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ProcessManagerBarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3414B5D52F35FDC100D1B2ED /* ProcessManagerBarUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ProcessManagerBarUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		34B800012F50000000000001 /* process-manager */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = "process-manager"; sourceTree = "<group>"; };
+		34B800022F50000000000002 /* pmctl */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = pmctl; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -91,6 +110,8 @@
 				3414B5BC2F35FDBF00D1B2ED /* ProcessManagerBar */,
 				3414B5CE2F35FDC100D1B2ED /* ProcessManagerBarTests */,
 				3414B5D82F35FDC100D1B2ED /* ProcessManagerBarUITests */,
+				34B800012F50000000000001 /* process-manager */,
+				34B800022F50000000000002 /* pmctl */,
 				3414B5BB2F35FDBF00D1B2ED /* Products */,
 			);
 			sourceTree = "<group>";
@@ -115,6 +136,7 @@
 				3414B5B62F35FDBF00D1B2ED /* Sources */,
 				3414B5B72F35FDBF00D1B2ED /* Frameworks */,
 				3414B5B82F35FDBF00D1B2ED /* Resources */,
+				34BA00012F50000000000001 /* Embed Executables */,
 			);
 			buildRules = (
 			);

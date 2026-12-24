@@ -6,6 +6,21 @@ macOS menu bar application for managing local development processes.
 
 ![Architecture](docs/architecture.svg)
 
+## Installation
+
+```sh
+./build.sh
+cp -R ProcessManagerBar.app /Applications/
+```
+
+The `process-manager` daemon and the `pmctl` CLI are bundled in `ProcessManagerBar.app/Contents/MacOS`, so nothing else has to be installed. To run them by name from a terminal, add the directory to `PATH`:
+
+```sh
+export PATH="$PATH:/Applications/ProcessManagerBar.app/Contents/MacOS"
+```
+
+When building from Xcode, run `make process-manager pmctl` first. Xcode copies the binaries from the root of the repository and doesn't build them.
+
 ## Configuration
 
 Create a YAML configuration file (e.g., `process.yaml`) to define managed processes. See [process.example.yaml](process.example.yaml) for a sample that works as is.

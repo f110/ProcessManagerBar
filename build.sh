@@ -6,7 +6,7 @@ CONFIGURATION="Release"
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
 DERIVED_DATA="$REPO_ROOT/.build"
 
-make -C "$REPO_ROOT" icon
+make -C "$REPO_ROOT" icon process-manager pmctl
 
 xcodebuild \
     -project "$REPO_ROOT/ProcessManagerBar.xcodeproj" \
@@ -27,4 +27,3 @@ rm -rf "$REPO_ROOT/$SCHEME.app"
 cp -R "$BUILT_APP" "$REPO_ROOT/$SCHEME.app"
 
 echo "copied $SCHEME.app to $REPO_ROOT"
-make process-manager pmctl
