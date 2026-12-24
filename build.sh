@@ -6,6 +6,8 @@ CONFIGURATION="Release"
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
 DERIVED_DATA="$REPO_ROOT/.build"
 
+make -C "$REPO_ROOT" icon
+
 xcodebuild \
     -project "$REPO_ROOT/ProcessManagerBar.xcodeproj" \
     -scheme "$SCHEME" \
