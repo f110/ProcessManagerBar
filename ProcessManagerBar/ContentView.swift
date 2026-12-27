@@ -20,7 +20,7 @@ struct ContentView: View {
                         .foregroundColor(.secondary)
                 }
                 Spacer()
-                Button("開く") {
+                Button("開く…") {
                     openFileDialog()
                 }
                 .controlSize(.small)
@@ -100,7 +100,7 @@ struct ContentView: View {
                 Button {
                     LogWindowController.shared.show(supervisor: supervisor)
                 } label: {
-                    Text("ログ")
+                    Text("ログ…")
                         .font(.system(size: 12))
                 }
                 .controlSize(.small)

@@ -150,7 +150,7 @@ The daemon listens on the unix domain socket `~/Library/Application Support/Proc
 
 ### Registering the daemon from the menu bar app
 
-Open the YAML file with "開く" in the menu, then "登録" registers the bundled `process-manager` to launchd with that file, so the daemon starts immediately and at every login, and keeps running after the app quits. "解除" stops the daemon and removes the registration.
+Open the YAML file with "開く…" in the menu, then "登録" registers the bundled `process-manager` to launchd with that file, so the daemon starts immediately and at every login, and keeps running after the app quits. "解除" stops the daemon and removes the registration.
 
 - The job is `~/Library/LaunchAgents/dev.f110.process-manager.plist`, the same one as `pmctl load` writes by default.
 - The path of the configuration file and `PATH` of the login shell are saved at registration. Unregister and register again after changing them or moving the app.
