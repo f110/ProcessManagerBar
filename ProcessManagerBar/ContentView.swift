@@ -295,11 +295,14 @@ struct ProcessRowView: View {
             onOpenLog()
         }
         .contextMenu {
-            if !isOneshot {
-                Button("再起動") { process.restart() }
+            if isRunning {
+                if !isOneshot {
+                    Button("再起動") { process.restart() }
+                }
+                Button("停止") { process.stop() }
+            } else {
+                Button(startTitle) { process.start() }
             }
-            Button("停止") { process.stop() }
-            Button(startTitle) { process.start() }
         }
     }
 
