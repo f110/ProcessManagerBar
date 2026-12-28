@@ -256,7 +256,6 @@ struct ProcessRowView: View {
             } label: {
                 HStack(spacing: 10) {
                     ProcessStateIcon(state: process.state, isOneshot: isOneshot, size: 8)
-                        .help(stateTooltip)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(process.config.name)
                             .font(.system(size: 13))
@@ -359,9 +358,42 @@ struct ProcessRowView: View {
         case .stopped, .failed: return false
         }
     }
+}
 
-    private var stateTooltip: String {
-        switch process.state {
+/// Shows the state by the shape of the symbol in addition to the color. Oneshot processes are shown as a bolt.
+struct ProcessStateIcon: View {
+    let state: ProcessState
+    let isOneshot: Bool
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: symbolName)
+            .font(.system(size: size + 2))
+            .foregroundColor(state.color)
+            .frame(width: size, height: size)
+            .help(label)
+            .accessibilityLabel(label)
+    }
+
+    var symbolName: String {
+        if isOneshot {
+            switch state {
+            case .stopped: return "bolt"
+            case .starting, .running, .needsRestart: return "bolt.fill"
+            case .failed: return "bolt.trianglebadge.exclamationmark.fill"
+            }
+        }
+        switch state {
+        case .stopped: return "circle"
+        case .starting: return "circle.lefthalf.filled"
+        case .running: return "circle.fill"
+        case .needsRestart: return "exclamationmark.triangle.fill"
+        case .failed: return "xmark.octagon.fill"
+        }
+    }
+
+    var label: String {
+        switch state {
         case .stopped: return isOneshot ? "待機中" : "停止"
         case .starting: return "起動中（プローブ待ち）"
         case .running: return "実行中"
@@ -371,30 +403,10 @@ struct ProcessRowView: View {
     }
 }
 
-/// Services are shown as a dot and oneshot processes as a bolt.
-struct ProcessStateIcon: View {
-    let state: ProcessState
-    let isOneshot: Bool
-    let size: CGFloat
-
-    var body: some View {
-        if isOneshot {
-            Image(systemName: "bolt.fill")
-                .font(.system(size: size + 2))
-                .foregroundColor(state == .stopped ? .secondary : state.color)
-                .frame(width: size, height: size)
-        } else {
-            Circle()
-                .fill(state.color)
-                .frame(width: size, height: size)
-        }
-    }
-}
-
 extension ProcessState {
     var color: Color {
         switch self {
-        case .stopped: return .red
+        case .stopped: return .secondary
         case .starting: return .blue
         case .running: return .green
         case .needsRestart: return .yellow
