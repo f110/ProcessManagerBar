@@ -265,6 +265,9 @@ struct ProcessRowView: View {
                             lastRunLabel
                                 .font(.system(size: 11))
                         }
+                        if let errorMessage = process.errorMessage {
+                            ErrorMessageView(message: errorMessage)
+                        }
                     }
                     Spacer()
                 }

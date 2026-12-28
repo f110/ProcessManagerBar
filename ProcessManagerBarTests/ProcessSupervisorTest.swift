@@ -79,6 +79,25 @@ class ProcessSupervisorTest: XCTestCase {
         XCTAssertEqual(ProcessSupervisor(defaults: defaults, socketPath: socketPath).maxLogLines, 50)
     }
 
+    func testErrorOfProcessOperations() async throws {
+        let supervisor = ProcessSupervisor(defaults: defaults, socketPath: socketPath)
+        let daemon = Task { [socketPath] in try await Self.serve(process: "http", socketPath: socketPath!) }
+        defer { daemon.cancel() }
+        try await waitUntil { !supervisor.processes.isEmpty }
+        let process = try XCTUnwrap(supervisor.processes.first as? RemoteManagedProcess)
+
+        for (operation, message) in [(process.start, "start failed"), (process.stop, "stop failed"), (process.restart, "restart failed")] {
+            operation()
+            XCTAssertNil(process.errorMessage)
+            try await waitUntil { process.errorMessage == message }
+        }
+
+        process.applyRemoteState(.stopped)
+        XCTAssertEqual(process.errorMessage, "restart failed")
+        process.applyRemoteState(.starting)
+        XCTAssertNil(process.errorMessage)
+    }
+
     func testConfigurationError() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite!).yaml")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -130,6 +149,21 @@ class ProcessSupervisorTest: XCTestCase {
                 return [:]
             }
         }
+        router.registerHandler(
+            forMethod: Process_ProcessManager.Method.Start.descriptor,
+            deserializer: ProtobufDeserializer<Process_RequestStart>(),
+            serializer: ProtobufSerializer<Process_ResponseStart>()
+        ) { _, _ in throw RPCError(code: .internalError, message: "start failed") }
+        router.registerHandler(
+            forMethod: Process_ProcessManager.Method.Stop.descriptor,
+            deserializer: ProtobufDeserializer<Process_RequestStop>(),
+            serializer: ProtobufSerializer<Process_ResponseStop>()
+        ) { _, _ in throw RPCError(code: .internalError, message: "stop failed") }
+        router.registerHandler(
+            forMethod: Process_ProcessManager.Method.Restart.descriptor,
+            deserializer: ProtobufDeserializer<Process_RequestRestart>(),
+            serializer: ProtobufSerializer<Process_ResponseRestart>()
+        ) { _, _ in throw RPCError(code: .internalError, message: "restart failed") }
         let transport = HTTP2ServerTransport.Posix(address: .unixDomainSocket(path: socketPath), transportSecurity: .plaintext)
         try await GRPCServer(transport: transport, router: router).serve()
     }

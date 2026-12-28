@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import GRPCCore
 
 enum ProcessState {
     case stopped
@@ -16,6 +17,8 @@ class ManagedProcess: ObservableObject, Identifiable {
     @Published var state: ProcessState = .stopped
     @Published var logOutput: String = ""
     @Published var lastRunAt: Date?
+    /// Why the last operation failed.
+    @Published fileprivate(set) var errorMessage: String?
     var maxLogLines: Int = Configuration.defaultMaxLogLines
     let jsonLogFormatter: JsonLogFormatter = JsonLogFormatter()
 
@@ -81,46 +84,37 @@ final class RemoteManagedProcess: ManagedProcess {
     }
 
     override func start() {
-        guard let client = client else { return }
-        Task {
-            do {
-                try await client.start(name: config.name)
-            } catch {
-                await MainActor.run {
-                    AppLogger.shared.log("[\(self.config.name)] start failed: \(error)")
-                }
-            }
-        }
+        perform("start") { try await $0.start(name: $1) }
     }
 
     override func stop() {
-        guard let client = client else { return }
-        Task {
-            do {
-                try await client.stop(name: config.name)
-            } catch {
-                await MainActor.run {
-                    AppLogger.shared.log("[\(self.config.name)] stop failed: \(error)")
-                }
-            }
-        }
+        perform("stop") { try await $0.stop(name: $1) }
     }
 
     override func restart() {
-        guard let client = client else { return }
-        Task {
-            do {
-                try await client.restart(name: config.name)
-            } catch {
-                await MainActor.run {
-                    AppLogger.shared.log("[\(self.config.name)] restart failed: \(error)")
-                }
-            }
-        }
+        perform("restart") { try await $0.restart(name: $1) }
     }
 
     func applyRemoteState(_ remote: ProcessState) {
+        if state != remote, remote == .starting || remote == .running {
+            errorMessage = nil
+        }
         state = remote
+    }
+
+    private func perform(_ operation: String, _ call: @escaping (RemoteProcessClient, String) async throws -> Void) {
+        guard let client = client else { return }
+        errorMessage = nil
+        Task {
+            do {
+                try await call(client, config.name)
+            } catch {
+                await MainActor.run {
+                    AppLogger.shared.log("[\(self.config.name)] \(operation) failed: \(error)")
+                    self.errorMessage = (error as? RPCError)?.message ?? error.localizedDescription
+                }
+            }
+        }
     }
 
     deinit {
