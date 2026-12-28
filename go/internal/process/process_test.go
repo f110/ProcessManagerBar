@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/status"
+
 	"go.f110.dev/ProcessManagerBar/go/internal/config"
 	"go.f110.dev/ProcessManagerBar/proto"
 )
@@ -106,6 +108,71 @@ func TestStopCancelsPendingRestart(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRestart(t *testing.T) {
+	t.Run("FailsToStart", func(t *testing.T) {
+		script := filepath.Join(t.TempDir(), "run.sh")
+		if err := os.WriteFile(script, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m := newTestManager(t, config.ProcessConfig{Name: testName, Type: config.ProcessTypeService, Command: []string{script}})
+		start(t, m)
+		if err := os.Remove(script); err != nil {
+			t.Fatal(err)
+		}
+
+		err := restart(m)
+		if got, want := status.Convert(err).Message(), "executable not found: "+script; got != want {
+			t.Errorf("error = %q, want %q", got, want)
+		}
+		if got := statusOf(t, m).GetState(); got != proto.ProcessState_PROCESS_STATE_STOP {
+			t.Errorf("State = %v", got)
+		}
+	})
+
+	t.Run("ReturnsAfterStart", func(t *testing.T) {
+		m := newTestManager(t, oneshot("exec sleep 30", false))
+		start(t, m)
+		before := statusOf(t, m).GetStartedAt().AsTime()
+		if err := restart(m); err != nil {
+			t.Fatal(err)
+		}
+		if got := statusOf(t, m).GetStartedAt().AsTime(); !got.After(before) {
+			t.Errorf("StartedAt = %v, want after %v", got, before)
+		}
+	})
+
+	t.Run("InterruptedByStop", func(t *testing.T) {
+		cfg := oneshot("trap 'sleep 0.5; exit 0' TERM; echo run >> runs; while :; do sleep 0.05; done", false)
+		cfg.Dir = t.TempDir()
+		m := newTestManager(t, cfg)
+		start(t, m)
+		waitRuns(t, cfg.Dir, 1)
+
+		done := make(chan error, 1)
+		go func() { done <- restart(m) }()
+		p, err := m.lookup(testName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, func() bool {
+			state, _ := p.State()
+			return state == stateRestarting
+		})
+		stop(t, m)
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("restart didn't return")
+		}
+		if got := countRuns(t, cfg.Dir); got != 1 {
+			t.Errorf("runs = %d, want 1", got)
+		}
+	})
 }
 
 func TestServiceRestartsOnFailure(t *testing.T) {
@@ -275,6 +342,11 @@ func stop(t *testing.T, m *Manager) {
 	if _, err := m.Stop(context.Background(), proto.RequestStop_builder{Name: new(testName)}.Build()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func restart(m *Manager) error {
+	_, err := m.Restart(context.Background(), proto.RequestRestart_builder{Name: new(testName)}.Build())
+	return err
 }
 
 func statusOf(t *testing.T, m *Manager) *proto.ProcessStatus {

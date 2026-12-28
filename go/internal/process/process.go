@@ -64,15 +64,16 @@ type managedProcess struct {
 	notify      func()
 	lastRuns    *LastRunStore
 
-	mu           sync.Mutex
-	cmd          *exec.Cmd
-	startedAt    time.Time
-	logFile      *os.File
-	logSink      *logSink
-	watcher      *fsnotify.Watcher
-	cancelWait   context.CancelFunc
-	cancelProbe  context.CancelFunc
-	restartTimer *time.Timer
+	mu             sync.Mutex
+	cmd            *exec.Cmd
+	startedAt      time.Time
+	logFile        *os.File
+	logSink        *logSink
+	watcher        *fsnotify.Watcher
+	cancelWait     context.CancelFunc
+	cancelProbe    context.CancelFunc
+	restartTimer   *time.Timer
+	restartWaiters []chan error
 
 	state processState // guarded by mu
 }
@@ -319,6 +320,14 @@ func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
 	}
 
 	prev := p.state
+	waiters := p.restartWaiters
+	p.restartWaiters = nil
+	var restartErr error
+	defer func() {
+		for _, w := range waiters {
+			w <- restartErr
+		}
+	}()
 	failed := (exitCode != 0 || err != nil) && prev != stateRestarting && prev != stateStopping
 	p.state = stateStopped
 	switch {
@@ -343,8 +352,8 @@ func (p *managedProcess) waitProcess(ctx context.Context, cmd *exec.Cmd) {
 	log.Printf("[%s] process stopped (exit=%d, err=%v)", p.cfg.Name, exitCode, err)
 
 	if prev == stateRestarting {
-		if err := p.Start(); err != nil {
-			log.Printf("[%s] restart failed: %v", p.cfg.Name, err)
+		if restartErr = p.Start(); restartErr != nil {
+			log.Printf("[%s] restart failed: %v", p.cfg.Name, restartErr)
 		}
 	}
 }
@@ -400,17 +409,28 @@ func (p *managedProcess) Stop() error {
 	return p.terminate(cmd)
 }
 
-func (p *managedProcess) Restart() error {
+// Restart returns after the process is started again, or after Stop interrupts the restart.
+func (p *managedProcess) Restart(ctx context.Context) error {
 	p.mu.Lock()
 	if p.state == stateStopped || p.cmd == nil {
 		p.mu.Unlock()
 		return p.Start()
 	}
 	p.state = stateRestarting
+	done := make(chan error, 1)
+	p.restartWaiters = append(p.restartWaiters, done)
 	cmd := p.cmd
 	p.mu.Unlock()
 	p.notify()
-	return p.terminate(cmd)
+	if err := p.terminate(cmd); err != nil {
+		return err
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (p *managedProcess) terminate(cmd *exec.Cmd) error {

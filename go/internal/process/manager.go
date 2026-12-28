@@ -218,12 +218,12 @@ func (m *Manager) Stop(_ context.Context, req *proto.RequestStop) (*proto.Respon
 	return proto.ResponseStop_builder{Ok: &ok}.Build(), nil
 }
 
-func (m *Manager) Restart(_ context.Context, req *proto.RequestRestart) (*proto.ResponseRestart, error) {
+func (m *Manager) Restart(ctx context.Context, req *proto.RequestRestart) (*proto.ResponseRestart, error) {
 	p, err := m.lookup(req.GetName())
 	if err != nil {
 		return nil, err
 	}
-	if err := p.Restart(); err != nil {
+	if err := p.Restart(ctx); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return proto.ResponseRestart_builder{}.Build(), nil
