@@ -128,7 +128,7 @@ class ProcessSupervisorTest: XCTestCase {
     }
 }
 
-private final class RecordingProcess: ManagedProcess {
+final class RecordingProcess: ManagedProcess {
     private(set) var started = false
 
     override func start() {

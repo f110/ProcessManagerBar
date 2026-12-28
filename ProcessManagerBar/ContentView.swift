@@ -236,18 +236,28 @@ struct ProcessRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ProcessStateIcon(state: process.state, isOneshot: isOneshot, size: 8)
-                .help(stateTooltip)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(process.config.name)
-                    .font(.system(size: 13))
-                    .lineLimit(1)
-                if isOneshot {
-                    lastRunLabel
-                        .font(.system(size: 11))
+            Button {
+                onOpenLog()
+            } label: {
+                HStack(spacing: 10) {
+                    ProcessStateIcon(state: process.state, isOneshot: isOneshot, size: 8)
+                        .help(stateTooltip)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(process.config.name)
+                            .font(.system(size: 13))
+                            .lineLimit(1)
+                        if isOneshot {
+                            lastRunLabel
+                                .font(.system(size: 11))
+                        }
+                    }
+                    Spacer()
                 }
+                .padding(.leading, 10)
+                .padding(.vertical, 8)
+                .contentShape(RoundedRectangle(cornerRadius: 8))
             }
-            Spacer()
+            .buttonStyle(.plain)
             if isRunning {
                 if !isOneshot {
                     Button {
@@ -281,8 +291,7 @@ struct ProcessRowView: View {
                 .help(startTitle)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.trailing, 10)
         .background(
             RoundedRectangle(cornerRadius: 8)
                 .fill(isHovering ? Color.primary.opacity(0.06) : Color.clear)
@@ -291,9 +300,6 @@ struct ProcessRowView: View {
             isHovering = hovering
         }
         .contentShape(RoundedRectangle(cornerRadius: 8))
-        .onTapGesture {
-            onOpenLog()
-        }
         .contextMenu {
             if isRunning {
                 if !isOneshot {
@@ -384,27 +390,31 @@ struct LinkRowView: View {
     @State private var isHovering = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "link")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.secondary)
-            Text(link.name)
-                .font(.system(size: 13))
-                .lineLimit(1)
-            Spacer()
+        Button {
+            openURL()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "link")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
+                Text(link.name)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityRemoveTraits(.isButton)
         .background(
             RoundedRectangle(cornerRadius: 8)
                 .fill(isHovering ? Color.primary.opacity(0.06) : Color.clear)
         )
         .onHover { hovering in
             isHovering = hovering
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 8))
-        .onTapGesture {
-            openURL()
         }
         .help(link.url)
     }

@@ -1,0 +1,76 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import ProcessManagerBar
+
+@MainActor
+class ContentViewTest: XCTestCase {
+    private var window: NSWindow!
+
+    override func tearDown() async throws {
+        window?.close()
+        window = nil
+    }
+
+    func testProcessRowIsButton() throws {
+        let process = RecordingProcess(config: ProcessConfig(name: "http", type: .service, command: []))
+        var opened = 0
+        let elements = try host(ProcessRowView(process: process) { opened += 1 })
+
+        let buttons = elements.filter { $0.role == kAXButtonRole }
+        XCTAssertEqual(buttons.count, 2, "\(elements)")
+        let row = try XCTUnwrap(buttons.first { $0.label?.contains("http") == true }, "\(elements)")
+        let start = try XCTUnwrap(buttons.first { $0.label?.contains("http") != true }, "\(elements)")
+
+        row.press()
+        XCTAssertEqual(opened, 1)
+        XCTAssertFalse(process.started)
+
+        start.press()
+        XCTAssertEqual(opened, 1)
+        XCTAssertTrue(process.started)
+    }
+
+    func testLinkRowIsLink() throws {
+        let elements = try host(LinkRowView(link: LinkConfig(name: "docs", url: "https://example.com")))
+
+        XCTAssertEqual(elements.map(\.role), ["AXLink"], "\(elements)")
+        XCTAssertEqual(elements.map(\.label), ["docs"], "\(elements)")
+    }
+
+    /// Shows the view in a window and returns the elements exposed to assistive technologies.
+    private func host(_ view: some View) throws -> [AccessibilityElement] {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = UUID().uuidString
+        window.contentView = NSHostingView(rootView: view.frame(width: 320))
+        window.orderFront(nil)
+        window.layoutIfNeeded()
+
+        // SwiftUI builds the accessibility tree only when it is requested through the accessibility API.
+        let application = AccessibilityElement(element: AXUIElementCreateApplication(getpid()))
+        let hosted = try XCTUnwrap(application.children.first { $0.title == window.title }, "\(application.children)")
+        let content = try XCTUnwrap(hosted.children.first { $0.role == kAXGroupRole }, "\(hosted.children)")
+        return content.children
+    }
+}
+
+private struct AccessibilityElement: CustomStringConvertible {
+    let element: AXUIElement
+
+    var role: String? { attribute(kAXRoleAttribute) }
+    var title: String? { attribute(kAXTitleAttribute) }
+    var label: String? { attribute(kAXDescriptionAttribute) }
+    var children: [AccessibilityElement] { (attribute(kAXChildrenAttribute) ?? [AXUIElement]()).map(AccessibilityElement.init) }
+    var description: String { "\(role ?? "-") label=\(label ?? "-") title=\(title ?? "-")" }
+
+    func press() {
+        XCTAssertEqual(AXUIElementPerformAction(element, kAXPressAction as CFString), .success)
+    }
+
+    private func attribute<T>(_ name: String) -> T? {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return value as? T
+    }
+}
