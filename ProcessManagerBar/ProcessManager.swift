@@ -265,6 +265,7 @@ class ProcessSupervisor: ObservableObject {
         services.lazy.filter { $0.state == .stopped }.prefix(2).count >= 2
     }
 
+    @Published private(set) var configurationError: String?
     @Published private(set) var isConnected = false
     private(set) var maxLogLines = Configuration.defaultMaxLogLines
 
@@ -311,8 +312,10 @@ class ProcessSupervisor: ObservableObject {
             maxLogLines = try Configuration.read(from: url).maxLogLines ?? Configuration.defaultMaxLogLines
         } catch {
             AppLogger.shared.log("failed to load configuration: \(error)")
+            configurationError = (error as? DecodingError)?.reason ?? error.localizedDescription
             return
         }
+        configurationError = nil
         AppLogger.shared.maxLogLines = maxLogLines
         for proc in processes {
             proc.maxLogLines = maxLogLines

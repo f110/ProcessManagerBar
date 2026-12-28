@@ -79,6 +79,24 @@ class ProcessSupervisorTest: XCTestCase {
         XCTAssertEqual(ProcessSupervisor(defaults: defaults, socketPath: socketPath).maxLogLines, 50)
     }
 
+    func testConfigurationError() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite!).yaml")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let supervisor = ProcessSupervisor(defaults: defaults, socketPath: socketPath)
+
+        try "max_log_lines: 50\nprocesses: [\n".write(to: file, atomically: true, encoding: .utf8)
+        supervisor.configFileURL = file
+        XCTAssertTrue(try XCTUnwrap(supervisor.configurationError).hasPrefix("3:1: error: parser:"), supervisor.configurationError!)
+
+        try "max_log_lines: many\n".write(to: file, atomically: true, encoding: .utf8)
+        supervisor.configFileURL = file
+        XCTAssertTrue(try XCTUnwrap(supervisor.configurationError).hasPrefix("max_log_lines: "), supervisor.configurationError!)
+
+        try "max_log_lines: 50\n".write(to: file, atomically: true, encoding: .utf8)
+        supervisor.configFileURL = file
+        XCTAssertNil(supervisor.configurationError)
+    }
+
     nonisolated private static func serve(process name: String, socketPath: String) async throws {
         var router = RPCRouter<HTTP2ServerTransport.Posix>()
         router.registerHandler(

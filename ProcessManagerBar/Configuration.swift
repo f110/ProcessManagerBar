@@ -37,3 +37,23 @@ struct Configuration: Decodable {
         return try decoder.decode(Configuration.self, from: data)
     }
 }
+
+extension DecodingError {
+    /// The cause of the error with the position in the file, which localizedDescription doesn't have.
+    var reason: String {
+        switch self {
+        case .dataCorrupted(let context):
+            return context.underlyingError.map { "\($0)" } ?? context.reason
+        case .typeMismatch(_, let context), .valueNotFound(_, let context), .keyNotFound(_, let context):
+            return context.reason
+        @unknown default:
+            return localizedDescription
+        }
+    }
+}
+
+private extension DecodingError.Context {
+    var reason: String {
+        (codingPath.map(\.stringValue) + [debugDescription]).joined(separator: ": ")
+    }
+}

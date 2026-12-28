@@ -28,6 +28,12 @@ struct ContentView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
 
+            if let error = supervisor.configurationError {
+                ErrorMessageView(message: error)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 6)
+            }
+
             if launchAgent.isRegistered || supervisor.configFileURL != nil {
                 LaunchAgentRowView(supervisor: supervisor, launchAgent: launchAgent)
             }
@@ -177,10 +183,7 @@ struct LaunchAgentRowView: View {
                 .help(launchAgent.isRegistered ? "デーモンを停止し、launchdから解除" : "デーモンをlaunchdに登録し、ログイン時にも起動")
             }
             if let errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 11))
-                    .foregroundColor(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                ErrorMessageView(message: errorMessage)
             }
         }
         .padding(.horizontal, 16)
@@ -212,6 +215,18 @@ struct LaunchAgentRowView: View {
         }
         let path = ShellEnvironment.shared.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         try await launchAgent.register(binary: binary, config: config, path: path)
+    }
+}
+
+struct ErrorMessageView: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 11))
+            .foregroundColor(.red)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
