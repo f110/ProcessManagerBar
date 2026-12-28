@@ -4,4 +4,3 @@ process.yaml
 /.build
 /process-manager
 /pmctl
-/ProcessManagerBar/Assets.xcassets/AppIcon.appiconset/*.png
