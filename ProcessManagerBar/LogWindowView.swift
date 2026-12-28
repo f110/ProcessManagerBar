@@ -363,6 +363,22 @@ extension NSAttributedString.Key {
     static let stackTraceLineIndex = NSAttributedString.Key("stackTraceLineIndex")
 }
 
+extension NSColor {
+    static let logKey = NSColor(red: 0.55, green: 0.47, blue: 0.75, alpha: 1.0)
+}
+
+extension JsonLogFormatter.LogLevel {
+    var color: NSColor {
+        switch self {
+        case .info: return NSColor(red: 0.2, green: 0.55, blue: 0.8, alpha: 1.0)
+        case .warn: return NSColor(red: 0.7, green: 0.5, blue: 0.0, alpha: 1.0)
+        case .error: return NSColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1.0)
+        case .fatal, .panic: return NSColor(red: 0.6, green: 0.0, blue: 0.0, alpha: 1.0)
+        default: return .labelColor
+        }
+    }
+}
+
 struct LogContentView: NSViewRepresentable {
     let logOutput: String
     let jsonLogFormatter: JsonLogFormatter?
@@ -513,7 +529,7 @@ struct LogContentView: NSViewRepresentable {
 
                 if let levelRange = formatted?.levelNSRange, level != .unknown {
                     let adjustedRange = NSRange(location: baseOffset + levelRange.location, length: levelRange.length)
-                    result.addAttribute(.foregroundColor, value: levelNSColor(level), range: adjustedRange)
+                    result.addAttribute(.foregroundColor, value: level.color, range: adjustedRange)
                 }
 
                 if let msgRange = formatted?.messageNSRange {
@@ -525,7 +541,7 @@ struct LogContentView: NSViewRepresentable {
                 if let keyRanges = formatted?.keyNSRanges {
                     for keyRange in keyRanges {
                         let adjustedRange = NSRange(location: baseOffset + keyRange.location, length: keyRange.length)
-                        result.addAttribute(.foregroundColor, value: NSColor(red: 0.55, green: 0.47, blue: 0.75, alpha: 1.0), range: adjustedRange)
+                        result.addAttribute(.foregroundColor, value: NSColor.logKey, range: adjustedRange)
                     }
                 }
 
@@ -570,16 +586,6 @@ struct LogContentView: NSViewRepresentable {
             }
             return result
         }
-
-        private func levelNSColor(_ level: JsonLogFormatter.LogLevel) -> NSColor {
-            switch level {
-            case .info: return NSColor(red: 0.2, green: 0.55, blue: 0.8, alpha: 1.0)
-            case .warn: return NSColor(red: 0.7, green: 0.5, blue: 0.0, alpha: 1.0)
-            case .error: return NSColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1.0)
-            case .fatal, .panic: return NSColor(red: 0.6, green: 0.0, blue: 0.0, alpha: 1.0)
-            default: return .labelColor
-            }
-        }
     }
 
     private func buildAttributedString(expandedStackTraces: Set<Int>) -> NSAttributedString {
@@ -613,7 +619,7 @@ struct LogContentView: NSViewRepresentable {
 
             if let levelRange = formatted?.levelNSRange, level != .unknown {
                 let adjustedRange = NSRange(location: baseOffset + levelRange.location, length: levelRange.length)
-                result.addAttribute(.foregroundColor, value: levelNSColor(level), range: adjustedRange)
+                result.addAttribute(.foregroundColor, value: level.color, range: adjustedRange)
             }
 
             if let msgRange = formatted?.messageNSRange {
@@ -625,7 +631,7 @@ struct LogContentView: NSViewRepresentable {
             if let keyRanges = formatted?.keyNSRanges {
                 for keyRange in keyRanges {
                     let adjustedRange = NSRange(location: baseOffset + keyRange.location, length: keyRange.length)
-                    result.addAttribute(.foregroundColor, value: NSColor(red: 0.55, green: 0.47, blue: 0.75, alpha: 1.0), range: adjustedRange)
+                    result.addAttribute(.foregroundColor, value: NSColor.logKey, range: adjustedRange)
                 }
             }
 
@@ -669,21 +675,6 @@ struct LogContentView: NSViewRepresentable {
             }
         }
         return result
-    }
-
-    private func levelNSColor(_ level: JsonLogFormatter.LogLevel) -> NSColor {
-        switch level {
-        case .info:
-            return NSColor(red: 0.2, green: 0.55, blue: 0.8, alpha: 1.0)
-        case .warn:
-            return NSColor(red: 0.7, green: 0.5, blue: 0.0, alpha: 1.0)
-        case .error:
-            return NSColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1.0)
-        case .fatal, .panic:
-            return NSColor(red: 0.6, green: 0.0, blue: 0.0, alpha: 1.0)
-        default:
-            return .labelColor
-        }
     }
 
     private func highlightSearch(in textView: NSTextView) {
