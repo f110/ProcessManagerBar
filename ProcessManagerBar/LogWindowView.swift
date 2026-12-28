@@ -364,16 +364,27 @@ extension NSAttributedString.Key {
 }
 
 extension NSColor {
-    static let logKey = NSColor(red: 0.55, green: 0.47, blue: 0.75, alpha: 1.0)
+    static let logKey = NSColor.systemPurple.mixedWithTextColor(0.2)
+
+    /// Raises the contrast against the text background in every appearance, because system colors alone are too light for small text in the light mode.
+    func mixedWithTextColor(_ fraction: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var color = self
+            appearance.performAsCurrentDrawingAppearance {
+                color = self.blended(withFraction: fraction, of: .textColor) ?? self
+            }
+            return color
+        }
+    }
 }
 
 extension JsonLogFormatter.LogLevel {
     var color: NSColor {
         switch self {
-        case .info: return NSColor(red: 0.2, green: 0.55, blue: 0.8, alpha: 1.0)
-        case .warn: return NSColor(red: 0.7, green: 0.5, blue: 0.0, alpha: 1.0)
-        case .error: return NSColor(red: 0.8, green: 0.1, blue: 0.1, alpha: 1.0)
-        case .fatal, .panic: return NSColor(red: 0.6, green: 0.0, blue: 0.0, alpha: 1.0)
+        case .info: return .systemBlue.mixedWithTextColor(0.2)
+        case .warn: return .systemOrange.mixedWithTextColor(0.4)
+        case .error: return .systemRed.mixedWithTextColor(0.2)
+        case .fatal, .panic: return .systemRed.mixedWithTextColor(0.5)
         default: return .labelColor
         }
     }
