@@ -365,6 +365,8 @@ extension NSAttributedString.Key {
 
 extension NSColor {
     static let logKey = NSColor.systemPurple.mixedWithTextColor(0.2)
+    static let stackTraceHeader = NSColor.systemOrange
+    static let stackTraceFrame = NSColor.secondaryLabelColor
 
     /// Raises the contrast against the text background in every appearance, because system colors alone are too light for small text in the light mode.
     func mixedWithTextColor(_ fraction: CGFloat) -> NSColor {
@@ -562,7 +564,7 @@ struct LogContentView: NSViewRepresentable {
                         let header = " ▼ stack trace (\(frames.count) frames)"
                         let headerAttr = NSMutableAttributedString(string: header, attributes: [
                             .font: monoFont,
-                            .foregroundColor: NSColor.systemOrange,
+                            .foregroundColor: NSColor.stackTraceHeader,
                             .stackTraceLineIndex: index,
                         ])
                         result.append(headerAttr)
@@ -575,7 +577,7 @@ struct LogContentView: NSViewRepresentable {
                             }
                             let frameAttr = NSAttributedString(string: frameLine, attributes: [
                                 .font: monoFont,
-                                .foregroundColor: NSColor.secondaryLabelColor,
+                                .foregroundColor: NSColor.stackTraceFrame,
                             ])
                             result.append(frameAttr)
                         }
@@ -583,7 +585,7 @@ struct LogContentView: NSViewRepresentable {
                         let header = " ▶ stack trace (\(frames.count) frames)"
                         let headerAttr = NSMutableAttributedString(string: header, attributes: [
                             .font: monoFont,
-                            .foregroundColor: NSColor.systemOrange,
+                            .foregroundColor: NSColor.stackTraceHeader,
                             .stackTraceLineIndex: index,
                         ])
                         result.append(headerAttr)
@@ -652,7 +654,7 @@ struct LogContentView: NSViewRepresentable {
                     let header = " ▼ stack trace (\(frames.count) frames)"
                     let headerAttr = NSMutableAttributedString(string: header, attributes: [
                         .font: monoFont,
-                        .foregroundColor: NSColor.systemOrange,
+                        .foregroundColor: NSColor.stackTraceHeader,
                         .stackTraceLineIndex: index,
                     ])
                     result.append(headerAttr)
@@ -665,7 +667,7 @@ struct LogContentView: NSViewRepresentable {
                         }
                         let frameAttr = NSAttributedString(string: frameLine, attributes: [
                             .font: monoFont,
-                            .foregroundColor: NSColor.secondaryLabelColor,
+                            .foregroundColor: NSColor.stackTraceFrame,
                         ])
                         result.append(frameAttr)
                     }
@@ -673,7 +675,7 @@ struct LogContentView: NSViewRepresentable {
                     let header = " ▶ stack trace (\(frames.count) frames)"
                     let headerAttr = NSMutableAttributedString(string: header, attributes: [
                         .font: monoFont,
-                        .foregroundColor: NSColor.systemOrange,
+                        .foregroundColor: NSColor.stackTraceHeader,
                         .stackTraceLineIndex: index,
                     ])
                     result.append(headerAttr)
