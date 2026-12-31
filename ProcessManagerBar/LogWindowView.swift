@@ -365,8 +365,8 @@ extension NSAttributedString.Key {
 
 extension NSColor {
     static let logKey = NSColor.systemPurple.mixedWithTextColor(0.2)
-    static let stackTraceHeader = NSColor.systemOrange
-    static let stackTraceFrame = NSColor.secondaryLabelColor
+    static let stackTraceHeader = NSColor.systemOrange.mixedWithTextColor(0.4)
+    static let stackTraceFrame = NSColor.secondaryLabelColor.mixedWithTextColor(0.2)
 
     /// Raises the contrast against the text background in every appearance, because system colors alone are too light for small text in the light mode.
     func mixedWithTextColor(_ fraction: CGFloat) -> NSColor {
