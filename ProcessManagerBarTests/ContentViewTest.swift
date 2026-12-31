@@ -31,6 +31,24 @@ class ContentViewTest: XCTestCase {
         XCTAssertTrue(process.started)
     }
 
+    func testActionButtonsAreLabeledWithActions() throws {
+        let cases: [(type: ProcessType, state: ProcessState, labels: [String])] = [
+            (.service, .stopped, ["開始"]),
+            (.service, .running, ["再起動", "停止"]),
+            (.oneshot, .stopped, ["実行"]),
+            (.oneshot, .running, ["停止"]),
+        ]
+        for (type, state, labels) in cases {
+            let process = RecordingProcess(config: ProcessConfig(name: "http", type: type, command: []))
+            process.state = state
+            let elements = try host(ProcessRowView(process: process) {})
+
+            let actions = elements.filter { $0.role == kAXButtonRole && $0.label?.contains("http") != true }
+            XCTAssertEqual(actions.map(\.label), labels, "\(type) \(state)")
+            window.close()
+        }
+    }
+
     func testLinkRowIsLink() throws {
         let elements = try host(LinkRowView(link: LinkConfig(name: "docs", url: "https://example.com")))
 

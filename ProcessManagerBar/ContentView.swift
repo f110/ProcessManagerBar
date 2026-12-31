@@ -286,6 +286,7 @@ struct ProcessRowView: View {
                     }
                     .buttonStyle(.borderless)
                     .help("再起動")
+                    .accessibilityLabel("再起動")
                 }
                 Button {
                     process.stop()
@@ -296,6 +297,7 @@ struct ProcessRowView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("停止")
+                .accessibilityLabel("停止")
             } else {
                 Button {
                     process.start()
@@ -306,6 +308,7 @@ struct ProcessRowView: View {
                 }
                 .buttonStyle(.borderless)
                 .help(startTitle)
+                .accessibilityLabel(startTitle)
             }
         }
         .padding(.trailing, 10)
