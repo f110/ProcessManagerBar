@@ -55,13 +55,14 @@ class ProcessSupervisorTest: XCTestCase {
         XCTAssertFalse(supervisor.isConnected)
 
         for name in ["first", "second"] {
-            let daemon = Task { [socketPath] in try await Self.serve(process: name, socketPath: socketPath!) }
+            let server = Self.makeServer(process: name, socketPath: socketPath)
+            let daemon = Task { try await server.serve() }
             try await waitUntil { supervisor.processes.map(\.id) == [name] }
             XCTAssertTrue(supervisor.isConnected)
             XCTAssertEqual(supervisor.links.map(\.name), [name])
 
-            daemon.cancel()
-            _ = try? await daemon.value
+            server.beginGracefulShutdown()
+            try await daemon.value
             try? FileManager.default.removeItem(atPath: socketPath)
             try await waitUntil { !supervisor.isConnected }
             XCTAssertTrue(supervisor.processes.isEmpty)
@@ -81,8 +82,9 @@ class ProcessSupervisorTest: XCTestCase {
 
     func testErrorOfProcessOperations() async throws {
         let supervisor = ProcessSupervisor(defaults: defaults, socketPath: socketPath)
-        let daemon = Task { [socketPath] in try await Self.serve(process: "http", socketPath: socketPath!) }
-        defer { daemon.cancel() }
+        let server = Self.makeServer(process: "http", socketPath: socketPath)
+        _ = Task { try await server.serve() }
+        defer { server.beginGracefulShutdown() }
         try await waitUntil { !supervisor.processes.isEmpty }
         let process = try XCTUnwrap(supervisor.processes.first as? RemoteManagedProcess)
 
@@ -116,13 +118,13 @@ class ProcessSupervisorTest: XCTestCase {
         XCTAssertNil(supervisor.configurationError)
     }
 
-    nonisolated private static func serve(process name: String, socketPath: String) async throws {
+    nonisolated private static func makeServer(process name: String, socketPath: String) -> GRPCServer<HTTP2ServerTransport.Posix> {
         var router = RPCRouter<HTTP2ServerTransport.Posix>()
         router.registerHandler(
             forMethod: Process_ProcessManager.Method.WatchStatus.descriptor,
             deserializer: ProtobufDeserializer<Process_RequestWatchStatus>(),
             serializer: ProtobufSerializer<Process_ResponseWatchStatus>()
-        ) { _, _ in
+        ) { _, context in
             StreamingServerResponse { writer in
                 var status = Process_ProcessStatus()
                 status.name = name
@@ -130,7 +132,7 @@ class ProcessSupervisorTest: XCTestCase {
                 var response = Process_ResponseWatchStatus()
                 response.processes = [status]
                 try await writer.write(response)
-                try await Task.sleep(for: .seconds(60))
+                try await context.cancellation.cancelled
                 return [:]
             }
         }
@@ -165,7 +167,7 @@ class ProcessSupervisorTest: XCTestCase {
             serializer: ProtobufSerializer<Process_ResponseRestart>()
         ) { _, _ in throw RPCError(code: .internalError, message: "restart failed") }
         let transport = HTTP2ServerTransport.Posix(address: .unixDomainSocket(path: socketPath), transportSecurity: .plaintext)
-        try await GRPCServer(transport: transport, router: router).serve()
+        return GRPCServer(transport: transport, router: router)
     }
 
     private func waitUntil(_ condition: @escaping () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
