@@ -49,6 +49,14 @@ class ContentViewTest: XCTestCase {
         }
     }
 
+    func testSearchBarButtonsAreLabeledWithActions() throws {
+        let elements = try host(SearchBarView(searchText: .constant("error"), matchIndex: .constant(0), totalMatches: 2, onClose: {}))
+
+        let buttons = elements.filter { $0.role == kAXButtonRole }
+        XCTAssertEqual(buttons.map(\.label), ["前へ", "次へ", "閉じる"], "\(elements)")
+        XCTAssertEqual(buttons.map(\.help), ["前へ", "次へ", "閉じる"], "\(elements)")
+    }
+
     func testLinkRowIsLink() throws {
         let elements = try host(LinkRowView(link: LinkConfig(name: "docs", url: "https://example.com")))
 
@@ -79,6 +87,7 @@ private struct AccessibilityElement: CustomStringConvertible {
     var role: String? { attribute(kAXRoleAttribute) }
     var title: String? { attribute(kAXTitleAttribute) }
     var label: String? { attribute(kAXDescriptionAttribute) }
+    var help: String? { attribute(kAXHelpAttribute) }
     var children: [AccessibilityElement] { (attribute(kAXChildrenAttribute) ?? [AXUIElement]()).map(AccessibilityElement.init) }
     var description: String { "\(role ?? "-") label=\(label ?? "-") title=\(title ?? "-")" }
 

@@ -274,6 +274,8 @@ struct SearchBarView: View {
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.borderless)
+                .help("前へ")
+                .accessibilityLabel("前へ")
                 .disabled(totalMatches == 0)
 
                 Button {
@@ -285,6 +287,8 @@ struct SearchBarView: View {
                         .font(.system(size: 11, weight: .medium))
                 }
                 .buttonStyle(.borderless)
+                .help("次へ")
+                .accessibilityLabel("次へ")
                 .disabled(totalMatches == 0)
             }
 
@@ -296,6 +300,8 @@ struct SearchBarView: View {
                     .foregroundColor(.secondary)
             }
             .buttonStyle(.borderless)
+            .help("閉じる")
+            .accessibilityLabel("閉じる")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
